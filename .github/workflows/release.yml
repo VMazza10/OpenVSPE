@@ -1,0 +1,62 @@
+name: Release
+
+# Gera o instalador e publica a Release com o .zip, no mesmo formato das anteriores.
+# Rode em Actions > Release > Run workflow (usa a versão do csproj da UI),
+# ou crie uma tag vX.Y.Z.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Ler versão do csproj
+        id: versao
+        shell: pwsh
+        run: |
+          $xml = [xml](Get-Content src/OpenVSPE.UI/OpenVSPE.UI.csproj -Encoding UTF8)
+          $v = $xml.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1 -ExpandProperty Version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") {
+            throw "A tag $env:GITHUB_REF_NAME não bate com a versão do csproj ($v)."
+          }
+          "versao=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Testes
+        run: dotnet test OpenVSPE.sln -c Release
+
+      - name: Gerar instalador
+        shell: pwsh
+        run: |
+          ./scripts/build.ps1 -Versao ${{ steps.versao.outputs.versao }}
+          $setup = "build/releases/DEPLOY/OpenVSPE_V${{ steps.versao.outputs.versao }}.exe"
+          if (-not (Test-Path $setup)) { throw "Instalador não foi gerado: $setup" }
+          if (-not (Test-Path build/releases/DEPLOY/ui/OpenVSPE_V${{ steps.versao.outputs.versao }}.exe)) { throw "Exe da UI não foi gerado." }
+          if (-not (Test-Path build/releases/DEPLOY/service/OpenVSPE.Service.exe)) { throw "Exe do serviço não foi gerado." }
+
+      - name: Compactar
+        shell: pwsh
+        run: Compress-Archive -Path build/releases/DEPLOY/* -DestinationPath OpenVSPE_V${{ steps.versao.outputs.versao }}.zip
+
+      - name: Publicar Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.versao.outputs.versao }}"
+          $notas = "Baixe o ``OpenVSPE_V$v.zip``, extraia e execute ``OpenVSPE_V$v.exe`` como administrador. Os canais já configurados são mantidos."
+          gh release view "v$v" 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload "v$v" "OpenVSPE_V$v.zip" --clobber
+          } else {
+            gh release create "v$v" "OpenVSPE_V$v.zip" --title "OpenVSPE v$v" --notes $notas --target $env:GITHUB_SHA
+          }
