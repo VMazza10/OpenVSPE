@@ -69,6 +69,7 @@ Abra **Configurações** na barra superior, ao lado de **Salvar**, ou pelo menu 
 
 - **Abrir junto com o Windows** cria ou remove o atalho `OpenVSPE.lnk` da pasta Inicializar do usuário.
 - **Reabrir sozinho se fechar** vem ligado por padrão. A tela e o motor religam um ao outro em poucos segundos. Com o vigia ligado, **Sair** mostra um aviso. Para fechar a tela, desmarque a opção, clique em **Salvar** e use **Sair** na bandeja. O motor continua rodando.
+- **Avisar se o IP do computador mudar** vem ligado por padrão. Na primeira vez que a tela abre, o OpenVSPE grava o IP do computador. Se esse IP sumir do computador por mais de 15 segundos (e houver outro no lugar), aparece um aviso sempre na frente das outras janelas: "O IP mudou. Chame o suporte.", com o IP de antes e o de agora. O aviso fica aberto até alguém clicar em **Fechar**. Ao fechar, o IP atual passa a ser o IP registrado. Se o IP antigo voltar antes disso, o aviso some sozinho. Uma VPN ou placa de rede extra não dispara o aviso, nem a falta total de rede (cabo solto).
 - **Senha do técnico** protege o acesso a **Configurações**. Digite uma senha e clique em **Salvar** para definir ou trocar. Deixe o campo em branco para manter a senha atual. Para retirá-la, marque **Remover senha** e salve.
 - **Reiniciar motor** religa o motor sem reiniciar o Windows.
 - **Exportar canais** salva a lista em um arquivo `.json`. **Importar canais** valida o arquivo e pede confirmação antes de substituir os canais atuais. A importação preserva a senha e as demais opções.
@@ -78,6 +79,12 @@ Abra **Configurações** na barra superior, ao lado de **Salvar**, ou pelo menu 
 ### O sistema de vendas mostra "Timeout" ou "Erro de String vazia" ao imprimir
 
 Se o OpenVSPE está aberto e o botão "Testar" funciona, o problema está na configuração do sistema de vendas. Confira se o IP do computador onde o OpenVSPE está e a porta estão corretos, e não deixe opções ou nomes em branco no cadastro da impressora.
+
+### O sistema de vendas diz "conexão recusada" ou parou de imprimir quando o IP do computador mudou
+
+Deixe o campo Interface IP do canal como `0.0.0.0` (é o padrão; o botão **Usar 0.0.0.0** ao lado do campo preenche para você). Assim o OpenVSPE escuta em todas as placas de rede do computador e continua funcionando mesmo que o IP mude. Com `127.0.0.1` ou `localhost`, ele só aceita conexões vindas do próprio computador, e um sistema de vendas em outra máquina recebe "conexão recusada". Se o IP salvo num canal antigo não existir mais no computador, o OpenVSPE passa a escutar em `0.0.0.0` sozinho e registra um aviso no log.
+
+Se o sistema de vendas está em outro computador, ele ainda precisa apontar para o IP deste computador. Para esse IP não mudar, fixe o IP no Windows ou crie uma reserva de DHCP no roteador.
 
 ### Cliquei em "Iniciar", mas o status da impressora fica laranja, em "Erro"
 

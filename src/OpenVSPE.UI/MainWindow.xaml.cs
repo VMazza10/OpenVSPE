@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using OpenVSPE.Core;
 using OpenVSPE.Core.Configuration;
 using OpenVSPE.Core.Models;
+using OpenVSPE.Core.Networking;
 using OpenVSPE.UI.Services;
 using Path = System.IO.Path;
 using MessageBox = System.Windows.MessageBox;
@@ -30,6 +31,11 @@ namespace OpenVSPE.UI
         private readonly ObservableCollection<CanalItem> _canalItems = new();
         private bool _configuracoesAbertas;
 
+        // Alerta de mudança de IP
+        private readonly DetectorMudancaIp _detectorIp;
+        private readonly DispatcherTimer _ipTimer;
+        private AlertaIpWindow? _alertaIp;
+
         public MainWindow()
         {
             InitializeComponent();
@@ -43,11 +49,17 @@ namespace OpenVSPE.UI
             AtualizarLista();
             lstCanais.ItemsSource = _canalItems;
 
-            // Mostra IP local no status bar
-            txtIpLocal.Text = "IP: " + ObterIpLocal();
-
             // Configura o system tray icon
             ConfigurarTrayIcon();
+
+            // Vigia o IP local: mostra no status bar e alerta em tela cheia se ele mudar.
+            _detectorIp = new DetectorMudancaIp(_config.IpConhecido);
+            _ipTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            _ipTimer.Tick += (s, e) => VerificarIpLocal();
+            _ipTimer.Start();
+            System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged +=
+                (s, e) => Dispatcher.BeginInvoke(new Action(VerificarIpLocal));
+            VerificarIpLocal();
 
             // Temporizador para atualizar o estado dos canais e vigiar o motor.
             _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
@@ -528,19 +540,95 @@ namespace OpenVSPE.UI
             txtLog.ScrollToEnd();
         }
 
-        // ===== HELPERS =====
+        // ===== ALERTA DE MUDANÇA DE IP =====
 
-        private static string ObterIpLocal()
+        private void VerificarIpLocal()
         {
             try
             {
-                using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-                socket.Connect("8.8.8.8", 80);
-                if (socket.LocalEndPoint is IPEndPoint ep)
-                    return ep.Address.ToString();
+                var ips = IpLocal.ListarIps();
+                var principal = IpLocal.ObterIpPrincipal();
+                txtIpLocal.Text = "IP: " + (principal ?? ips.FirstOrDefault() ?? "0.0.0.0");
+
+                switch (_detectorIp.Verificar(ips, principal, DateTime.Now))
+                {
+                    case EstadoIpLocal.Registrado:
+                        GravarIpConhecido(_detectorIp.IpConhecido!);
+                        AdicionarLog($"IP deste computador registrado: {_detectorIp.IpConhecido}");
+                        break;
+
+                    case EstadoIpLocal.Igual:
+                        if (_alertaIp is not null)
+                        {
+                            // O IP antigo voltou: fecha o aviso sem trocar o IP conhecido.
+                            var alerta = _alertaIp;
+                            _alertaIp = null;
+                            alerta.Close();
+                            AdicionarLog($"O IP {_detectorIp.IpConhecido} voltou. Aviso fechado.");
+                        }
+                        break;
+
+                    case EstadoIpLocal.Mudou:
+                        TratarMudancaIp(_detectorIp.IpConhecido!, _detectorIp.IpNovo!);
+                        break;
+                }
             }
-            catch { }
-            return "0.0.0.0";
+            catch (Exception ex)
+            {
+                AdicionarLog($"Erro ao verificar o IP local: {ex.Message}");
+            }
+        }
+
+        private void TratarMudancaIp(string ipAnterior, string ipNovo)
+        {
+            if (!_config.AlertarMudancaIp)
+            {
+                // Alerta desligado pelo técnico: só acompanha o IP novo, sem incomodar.
+                AceitarIpNovo(ipNovo, $"IP mudou de {ipAnterior} para {ipNovo} (alerta desligado em Configurações).");
+                return;
+            }
+
+            if (_alertaIp is not null)
+            {
+                _alertaIp.AtualizarIps(ipAnterior, ipNovo);
+                return;
+            }
+
+            AdicionarLog($"ATENÇÃO: o IP deste computador mudou de {ipAnterior} para {ipNovo}. Chame o suporte.");
+            var alerta = new AlertaIpWindow(ipAnterior, ipNovo);
+            alerta.Closed += (s, e) =>
+            {
+                // Fechado pelo próprio OpenVSPE porque o IP antigo voltou: nada a aceitar.
+                if (!ReferenceEquals(_alertaIp, alerta))
+                    return;
+
+                // Fechado por alguém (o técnico, ao atender): aceita o IP atual como o correto.
+                _alertaIp = null;
+                var ipAceito = _detectorIp.IpNovo ?? ipNovo;
+                AceitarIpNovo(ipAceito, $"Aviso de IP fechado. IP aceito: {ipAceito}.");
+            };
+            _alertaIp = alerta;
+            alerta.Show();
+        }
+
+        private void AceitarIpNovo(string ip, string mensagem)
+        {
+            _detectorIp.Aceitar(ip);
+            GravarIpConhecido(ip);
+            AdicionarLog(mensagem);
+        }
+
+        private void GravarIpConhecido(string ip)
+        {
+            _config.IpConhecido = ip;
+            try
+            {
+                _configManager.Salvar(_config);
+            }
+            catch (Exception ex)
+            {
+                AdicionarLog($"Não foi possível gravar o IP conhecido: {ex.Message}");
+            }
         }
     }
 
