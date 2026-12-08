@@ -35,9 +35,6 @@ namespace OpenVSPE.UI
         private readonly DetectorMudancaIp _detectorIp;
         private readonly DispatcherTimer _ipTimer;
         private AlertaIpWindow? _alertaIp;
-        private DateTime _alertaIpAdiadoAte = DateTime.MinValue;
-        private DateTime _proximoAvisoBandeja = DateTime.MinValue;
-        private bool _mudancaIpRegistrada;
 
         public MainWindow()
         {
@@ -561,11 +558,14 @@ namespace OpenVSPE.UI
                         break;
 
                     case EstadoIpLocal.Igual:
-                        if (_mudancaIpRegistrada)
-                            AdicionarLog($"O IP {_detectorIp.IpConhecido} voltou. Alerta encerrado.");
-                        _mudancaIpRegistrada = false;
-                        _alertaIpAdiadoAte = DateTime.MinValue;
-                        _alertaIp?.FecharSozinho();
+                        if (_alertaIp is not null)
+                        {
+                            // O IP antigo voltou: fecha o aviso sem trocar o IP conhecido.
+                            var alerta = _alertaIp;
+                            _alertaIp = null;
+                            alerta.Close();
+                            AdicionarLog($"O IP {_detectorIp.IpConhecido} voltou. Aviso fechado.");
+                        }
                         break;
 
                     case EstadoIpLocal.Mudou:
@@ -588,79 +588,32 @@ namespace OpenVSPE.UI
                 return;
             }
 
-            if (!_mudancaIpRegistrada)
-            {
-                _mudancaIpRegistrada = true;
-                AdicionarLog($"ATENÇÃO: o IP deste computador mudou de {ipAnterior} para {ipNovo}. Chame o suporte.");
-            }
-
             if (_alertaIp is not null)
             {
                 _alertaIp.AtualizarIps(ipAnterior, ipNovo);
                 return;
             }
 
-            if (DateTime.Now < _alertaIpAdiadoAte)
-            {
-                // Adiado: lembra pela bandeja a cada minuto até a tela cheia voltar.
-                if (DateTime.Now >= _proximoAvisoBandeja)
-                {
-                    AvisarNaBandeja(ipAnterior, ipNovo);
-                    _proximoAvisoBandeja = DateTime.Now.AddMinutes(1);
-                }
-                return;
-            }
-
-            AvisarNaBandeja(ipAnterior, ipNovo);
-            var alerta = new AlertaIpWindow(ipAnterior, ipNovo, () => ConfirmarTecnico(_alertaIp!));
+            AdicionarLog($"ATENÇÃO: o IP deste computador mudou de {ipAnterior} para {ipNovo}. Chame o suporte.");
+            var alerta = new AlertaIpWindow(ipAnterior, ipNovo);
             alerta.Closed += (s, e) =>
             {
-                _alertaIp = null;
-                switch (alerta.Resposta)
-                {
-                    case RespostaAlertaIp.Adiar:
-                        _alertaIpAdiadoAte = DateTime.Now.AddMinutes(10);
-                        _proximoAvisoBandeja = DateTime.Now.AddMinutes(1);
-                        AdicionarLog("Alerta de IP adiado por 10 minutos.");
-                        break;
+                // Fechado pelo próprio OpenVSPE porque o IP antigo voltou: nada a aceitar.
+                if (!ReferenceEquals(_alertaIp, alerta))
+                    return;
 
-                    case RespostaAlertaIp.AceitarIpNovo:
-                        var ipAceito = _detectorIp.IpNovo ?? ipNovo;
-                        AceitarIpNovo(ipAceito, $"Técnico aceitou o IP novo: {ipAceito}.");
-                        break;
-                }
+                // Fechado por alguém (o técnico, ao atender): aceita o IP atual como o correto.
+                _alertaIp = null;
+                var ipAceito = _detectorIp.IpNovo ?? ipNovo;
+                AceitarIpNovo(ipAceito, $"Aviso de IP fechado. IP aceito: {ipAceito}.");
             };
             _alertaIp = alerta;
             alerta.Show();
-            alerta.Activate();
-        }
-
-        private bool ConfirmarTecnico(Window dono)
-        {
-            if (!SenhaTecnico.TemSenha(_config.SenhaTecnico))
-            {
-                return MessageBox.Show(dono,
-                    "Aceitar o IP atual como o IP correto deste computador?\n\nConfira antes se o sistema de vendas já aponta para ele.",
-                    "Aceitar IP novo", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
-            }
-
-            var acesso = new SenhaDialog { Owner = dono };
-            if (acesso.ShowDialog() != true)
-                return false;
-
-            if (SenhaTecnico.Conferir(acesso.Senha, _config.SenhaTecnico))
-                return true;
-
-            MessageBox.Show(dono, "Senha incorreta.", "Aceitar IP novo",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return false;
         }
 
         private void AceitarIpNovo(string ip, string mensagem)
         {
             _detectorIp.Aceitar(ip);
-            _mudancaIpRegistrada = false;
-            _alertaIpAdiadoAte = DateTime.MinValue;
             GravarIpConhecido(ip);
             AdicionarLog(mensagem);
         }
@@ -676,13 +629,6 @@ namespace OpenVSPE.UI
             {
                 AdicionarLog($"Não foi possível gravar o IP conhecido: {ex.Message}");
             }
-        }
-
-        private void AvisarNaBandeja(string ipAnterior, string ipNovo)
-        {
-            _trayIcon?.ShowBalloonTip(10000, "O IP deste computador mudou!",
-                $"Antes: {ipAnterior}  Agora: {ipNovo}. Chame o suporte.",
-                System.Windows.Forms.ToolTipIcon.Warning);
         }
     }
 
