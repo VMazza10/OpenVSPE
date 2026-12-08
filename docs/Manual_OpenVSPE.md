@@ -80,6 +80,12 @@ Abra **Configurações** na barra superior, ao lado de **Salvar**, ou pelo menu 
 
 Se o OpenVSPE está aberto e o botão "Testar" funciona, o problema está na configuração do sistema de vendas. Confira se o IP do computador onde o OpenVSPE está e a porta estão corretos, e não deixe opções ou nomes em branco no cadastro da impressora.
 
+### O sistema de vendas diz "conexão recusada" ou parou de imprimir quando o IP do computador mudou
+
+Deixe o campo Interface IP do canal como `0.0.0.0` (é o padrão). Assim o OpenVSPE escuta em todas as placas de rede do computador e continua funcionando mesmo que o IP mude. Com `127.0.0.1` ou `localhost`, ele só aceita conexões vindas do próprio computador, e um sistema de vendas em outra máquina recebe "conexão recusada". Se o IP salvo num canal antigo não existir mais no computador, o OpenVSPE passa a escutar em `0.0.0.0` sozinho e registra um aviso no log.
+
+Se o sistema de vendas está em outro computador, ele ainda precisa apontar para o IP deste computador. Para esse IP não mudar, fixe o IP no Windows ou crie uma reserva de DHCP no roteador.
+
 ### Cliquei em "Iniciar", mas o status da impressora fica laranja, em "Erro"
 
 Quase sempre o campo NomeImpressora está diferente do nome no Windows. Abra o painel de impressoras e confira os espaços. Se ficar difícil, renomeie a impressora no Windows para algo simples, como `CAIXA1`, e use exatamente esse nome no OpenVSPE.

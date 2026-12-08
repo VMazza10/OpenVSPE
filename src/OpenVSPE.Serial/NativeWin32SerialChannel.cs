@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using OpenVSPE.Core.Logging;
 using OpenVSPE.Core.Models;
 using OpenVSPE.Core.Interfaces;
+using OpenVSPE.Core.Networking;
 
 namespace OpenVSPE.Serial
 {
@@ -187,7 +188,9 @@ namespace OpenVSPE.Serial
             SetCommTimeouts(_hSerial, ref timeouts);
             PurgeComm(_hSerial, PURGE_RXCLEAR | PURGE_TXCLEAR);
 
-            _tcpListener = new TcpListener(IPAddress.Parse(_config.IpEscuta), _config.PortaTcp);
+            var ipEscuta = IpEscuta.Resolver(_config.IpEscuta, out var avisoIp);
+            if (avisoIp != null) _log.Aviso(avisoIp, _config.Nome);
+            _tcpListener = new TcpListener(ipEscuta, _config.PortaTcp);
             _tcpListener.Start();
             
             Status = ChannelStatus.Ativo;

@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using OpenVSPE.Core.Interfaces;
 using OpenVSPE.Core.Logging;
 using OpenVSPE.Core.Models;
+using OpenVSPE.Core.Networking;
 
 namespace OpenVSPE.Printing
 {
@@ -53,12 +54,14 @@ namespace OpenVSPE.Printing
 
             try
             {
-                var ip = IPAddress.Parse(Config.IpEscuta);
+                // Aceita 0.0.0.0/localhost e não quebra se o IP salvo não existir mais no PC
+                var ip = IpEscuta.Resolver(Config.IpEscuta, out var avisoIp);
+                if (avisoIp != null) _log.Aviso(avisoIp, Config.Nome);
                 _tcpListener = new TcpListener(ip, Config.PortaTcp);
                 _tcpListener.Start();
 
                 Status = ChannelStatus.Ativo;
-                _log.Info($"Canal iniciado: Impressora '{Config.NomeImpressora}' -> TCP {Config.IpEscuta}:{Config.PortaTcp}", Config.Nome);
+                _log.Info($"Canal iniciado: Impressora '{Config.NomeImpressora}' -> TCP {ip}:{Config.PortaTcp}", Config.Nome);
 
                 _listenTask = Task.Run(() => AceitarConexoesAsync(_cts.Token), _cts.Token);
             }

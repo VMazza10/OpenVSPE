@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using OpenVSPE.Core.Models;
+using OpenVSPE.Core.Networking;
 
 namespace OpenVSPE.Core.Configuration
 {
@@ -130,7 +131,7 @@ namespace OpenVSPE.Core.Configuration
             foreach (var canal in config.Canais.Where(c => c.Habilitado))
             {
                 // Verifica conflito de porta TCP
-                var chavePorta = $"{canal.IpEscuta}:{canal.PortaTcp}";
+                var chavePorta = $"{IpEscuta.Normalizar(canal.IpEscuta)}:{canal.PortaTcp}";
                 if (portasUsadas.TryGetValue(chavePorta, out var canalExistente))
                 {
                     erros.Add($"Conflito de porta TCP {chavePorta}: '{canal.Nome}' e '{canalExistente}'");
