@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using OpenVSPE.Core;
 using OpenVSPE.Core.Configuration;
+using OpenVSPE.Core.Impressora;
 using OpenVSPE.Core.Models;
 using OpenVSPE.Core.Networking;
 using OpenVSPE.UI.Services;
@@ -35,6 +36,10 @@ namespace OpenVSPE.UI
         private readonly DetectorMudancaIp _detectorIp;
         private readonly DispatcherTimer _ipTimer;
         private AlertaIpWindow? _alertaIp;
+
+        // Aviso de problema na impressora (offline, sem papel, erro, fila travada)
+        private readonly AvisoImpressora _avisoImpressora = new();
+        private AlertaImpressoraWindow? _alertaImpressora;
 
         public MainWindow()
         {
@@ -252,6 +257,8 @@ namespace OpenVSPE.UI
                 var statuses = JsonSerializer.Deserialize<Dictionary<string, ChannelStatusInfo>>(json);
                 if (statuses == null) return;
 
+                AtualizarAvisoImpressora(statuses);
+
                 foreach (var item in _canalItems)
                 {
                     if (statuses.TryGetValue(item.Id, out var info))
@@ -275,6 +282,12 @@ namespace OpenVSPE.UI
                             ChannelStatus.Reconectando => System.Windows.Media.Brushes.Cyan,
                             _ => System.Windows.Media.Brushes.Gray
                         };
+
+                        if (info.Status == ChannelStatus.Ativo && info.Impressora != ProblemaImpressora.Nenhum)
+                        {
+                            item.Status = AvisoImpressora.Curto(info.Impressora);
+                            item.ColorStatus = System.Windows.Media.Brushes.Orange;
+                        }
 
                         item.Conexoes = info.Conexoes;
                     }
@@ -609,6 +622,64 @@ namespace OpenVSPE.UI
             };
             _alertaIp = alerta;
             alerta.Show();
+        }
+
+        // ===== AVISO DE PROBLEMA NA IMPRESSORA =====
+
+        private void AtualizarAvisoImpressora(Dictionary<string, ChannelStatusInfo> statuses)
+        {
+            var problemas = new Dictionary<string, ProblemaImpressora>();
+            if (_config.AlertarImpressora)
+            {
+                foreach (var (id, info) in statuses)
+                {
+                    if (info.Status == ChannelStatus.Ativo)
+                        problemas[id] = info.Impressora;
+                }
+            }
+
+            var escolhido = _avisoImpressora.Escolher(problemas);
+            if (escolhido is null)
+            {
+                if (_alertaImpressora is not null)
+                {
+                    // Problema resolvido (ou aviso desligado): fecha sem marcar como dispensado.
+                    var alerta = _alertaImpressora;
+                    _alertaImpressora = null;
+                    alerta.Close();
+                    AdicionarLog("Impressora voltou ao normal. Aviso fechado.");
+                }
+                return;
+            }
+
+            var (canal, problema) = escolhido.Value;
+            if (_alertaImpressora is not null && _alertaImpressora.Canal == canal && _alertaImpressora.Problema == problema)
+                return;
+
+            var nomeImpressora = _config.Canais.FirstOrDefault(c => c.Id == canal)?.NomeImpressora ?? string.Empty;
+            AdicionarLog($"ATENÇÃO: {AvisoImpressora.Titulo(problema)} ({nomeImpressora})");
+
+            if (_alertaImpressora is null)
+            {
+                var novo = new AlertaImpressoraWindow();
+                novo.Closed += (s, e) =>
+                {
+                    // Fechado pelo próprio OpenVSPE: nada a fazer.
+                    if (!ReferenceEquals(_alertaImpressora, novo))
+                        return;
+
+                    // Fechado por alguém: não mostra de novo enquanto o problema for o mesmo.
+                    _alertaImpressora = null;
+                    _avisoImpressora.Dispensar(novo.Canal, novo.Problema);
+                };
+                _alertaImpressora = novo;
+                novo.Mostrar(canal, problema, nomeImpressora);
+                novo.Show();
+            }
+            else
+            {
+                _alertaImpressora.Mostrar(canal, problema, nomeImpressora);
+            }
         }
 
         private void AceitarIpNovo(string ip, string mensagem)

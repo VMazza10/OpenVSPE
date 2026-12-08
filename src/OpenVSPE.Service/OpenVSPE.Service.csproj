@@ -14,6 +14,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Update="reiniciar-spooler.ps1;tarefas-openvspe.ps1">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\OpenVSPE.Core\OpenVSPE.Core.csproj" />
     <ProjectReference Include="..\OpenVSPE.Serial\OpenVSPE.Serial.csproj" />
     <ProjectReference Include="..\OpenVSPE.Printing\OpenVSPE.Printing.csproj" />

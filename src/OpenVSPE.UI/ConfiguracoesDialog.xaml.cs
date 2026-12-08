@@ -35,6 +35,8 @@ namespace OpenVSPE.UI
             chkAbrirComWindows.IsChecked = File.Exists(_atalhoInicializar);
             chkReabrirSozinho.IsChecked = _config.ReabrirSozinho;
             chkAlertarMudancaIp.IsChecked = _config.AlertarMudancaIp;
+            chkAlertarImpressora.IsChecked = _config.AlertarImpressora;
+            chkDestravarFila.IsChecked = _config.DestravarFilaSozinho;
             txtIpConhecido.Text = string.IsNullOrEmpty(_config.IpConhecido)
                 ? "Chame o suporte se o alerta aparecer."
                 : $"IP registrado deste computador: {_config.IpConhecido}";
@@ -55,7 +57,8 @@ namespace OpenVSPE.UI
                     senha = SenhaTecnico.Gerar(novaSenha);
 
                 SalvarOpcoes(chkAbrirComWindows.IsChecked == true, chkReabrirSozinho.IsChecked == true,
-                    chkAlertarMudancaIp.IsChecked == true, senha);
+                    chkAlertarMudancaIp.IsChecked == true, chkAlertarImpressora.IsChecked == true,
+                    chkDestravarFila.IsChecked == true, senha);
                 DialogResult = true;
             }
             catch (Exception ex)
@@ -64,13 +67,16 @@ namespace OpenVSPE.UI
             }
         }
 
-        private void SalvarOpcoes(bool abrirComWindows, bool reabrirSozinho, bool alertarMudancaIp, string? senha)
+        private void SalvarOpcoes(bool abrirComWindows, bool reabrirSozinho, bool alertarMudancaIp,
+            bool alertarImpressora, bool destravarFila, string? senha)
         {
             var caminhoAtalho = _atalhoInicializar
                 ?? throw new IOException("A pasta Inicializar do Windows não foi encontrada.");
             var atalhoAnterior = File.Exists(caminhoAtalho) ? File.ReadAllBytes(caminhoAtalho) : null;
             var reabrirAnterior = _config.ReabrirSozinho;
             var alertarIpAnterior = _config.AlertarMudancaIp;
+            var alertarImpressoraAnterior = _config.AlertarImpressora;
+            var destravarFilaAnterior = _config.DestravarFilaSozinho;
             var senhaAnterior = _config.SenhaTecnico;
 
             try
@@ -78,6 +84,8 @@ namespace OpenVSPE.UI
                 AtualizarAtalho(caminhoAtalho, abrirComWindows);
                 _config.ReabrirSozinho = reabrirSozinho;
                 _config.AlertarMudancaIp = alertarMudancaIp;
+                _config.AlertarImpressora = alertarImpressora;
+                _config.DestravarFilaSozinho = destravarFila;
                 _config.SenhaTecnico = senha;
                 _configManager.Salvar(_config);
             }
@@ -85,6 +93,8 @@ namespace OpenVSPE.UI
             {
                 _config.ReabrirSozinho = reabrirAnterior;
                 _config.AlertarMudancaIp = alertarIpAnterior;
+                _config.AlertarImpressora = alertarImpressoraAnterior;
+                _config.DestravarFilaSozinho = destravarFilaAnterior;
                 _config.SenhaTecnico = senhaAnterior;
                 try
                 {

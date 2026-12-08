@@ -13,6 +13,9 @@ namespace OpenVSPE.Core
         public const string ProcessoMotor = "OpenVSPE.Service";
         public const string ArgumentoReaberturaTela = "--reaberta-pelo-vigia";
 
+        /// <summary>Argumento usado pela tarefa agendada \OpenVSPE\Vigia (criada pelo instalador).</summary>
+        public const string ArgumentoVigiaAgendado = "--vigia-agendado";
+
         public static string? AcharExeTela(string pastaUi)
         {
             try

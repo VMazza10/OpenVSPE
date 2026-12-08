@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using OpenVSPE.Core.Impressora;
 using OpenVSPE.Core.Interfaces;
 using OpenVSPE.Core.Logging;
 using OpenVSPE.Core.Models;
@@ -22,6 +23,13 @@ namespace OpenVSPE.Printing
         private Task? _listenTask;
         private int _trabalhosEnviados;
 
+        // Vigia da impressora e da fila (status, reimpressão e reinício do Spooler)
+        private readonly Func<bool> _destravarSozinho;
+        private readonly VigiaImpressora _vigiaImpressora = new();
+        private readonly ImpressosGuardados _impressosGuardados = new();
+        private Task? _monitorTask;
+        private volatile bool _reiniciandoSpooler;
+
         public ChannelConfig Config { get; }
         public ChannelStatus Status { get; private set; } = ChannelStatus.Parado;
         public string? UltimoErro { get; private set; }
@@ -30,10 +38,18 @@ namespace OpenVSPE.Printing
             get { lock (_lockClientes) return _clientesAtivos.Count; }
         }
 
-        public PrinterChannel(ChannelConfig config, LogManager log)
+        /// <summary>
+        /// Problema atual da impressora, já confirmado, para a tela avisar. Nenhum quando está tudo bem
+        /// ou enquanto o OpenVSPE ainda está tentando destravar sozinho.
+        /// </summary>
+        public ProblemaImpressora Problema { get; private set; } = ProblemaImpressora.Nenhum;
+
+        /// <param name="destravarSozinho">Lida a cada verificação: se pode reimprimir e reiniciar o Spooler sozinho.</param>
+        public PrinterChannel(ChannelConfig config, LogManager log, Func<bool>? destravarSozinho = null)
         {
             Config = config ?? throw new ArgumentNullException(nameof(config));
             _log = log ?? throw new ArgumentNullException(nameof(log));
+            _destravarSozinho = destravarSozinho ?? (() => true);
         }
 
         public async Task StartAsync(CancellationToken cancellationToken)
@@ -64,6 +80,8 @@ namespace OpenVSPE.Printing
                 _log.Info($"Canal iniciado: Impressora '{Config.NomeImpressora}' -> TCP {ip}:{Config.PortaTcp}", Config.Nome);
 
                 _listenTask = Task.Run(() => AceitarConexoesAsync(_cts.Token), _cts.Token);
+                if (Config.NomeImpressora != "SCREEN")
+                    _monitorTask = Task.Run(() => MonitorarImpressoraAsync(_cts.Token), _cts.Token);
             }
             catch (Exception ex)
             {
@@ -96,6 +114,12 @@ namespace OpenVSPE.Printing
             {
                 try { await _listenTask; } catch { }
             }
+
+            if (_monitorTask != null)
+            {
+                try { await _monitorTask; } catch { }
+            }
+            Problema = ProblemaImpressora.Nenhum;
 
             _log.Info($"Canal parado. Total de trabalhos enviados: {_trabalhosEnviados}", Config.Nome);
         }
@@ -318,7 +342,11 @@ namespace OpenVSPE.Printing
                             }
                             else
                             {
-                                sucesso = RawPrinterHelper.SendRawData(Config.NomeImpressora!, dados);
+                                await EsperarSpoolerAsync(ct);
+                                var idTrabalho = RawPrinterHelper.EnviarRaw(Config.NomeImpressora!, dados);
+                                // Guarda uma cópia por alguns minutos para reenviar se a fila precisar ser limpa.
+                                _impressosGuardados.Guardar(idTrabalho, dados, DateTime.UtcNow);
+                                sucesso = true;
                             }
 
                             if (sucesso)
@@ -360,6 +388,125 @@ namespace OpenVSPE.Printing
                 _log.Info($"Conexão encerrada: {clienteInfo}", Config.Nome);
             }
         }
+
+        // ===== VIGIA DA IMPRESSORA =====
+
+        private async Task MonitorarImpressoraAsync(CancellationToken ct)
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(5), ct);
+                    VerificarImpressora();
+                }
+                catch (OperationCanceledException) { break; }
+                catch (Exception ex)
+                {
+                    _log.Erro($"Erro ao verificar a impressora: {ex.Message}", Config.Nome, ex);
+                }
+            }
+        }
+
+        private void VerificarImpressora()
+        {
+            var nome = Config.NomeImpressora!;
+            var foto = SpoolerWin32.LerFoto(nome);
+            var agora = DateTime.UtcNow;
+            var decisao = _vigiaImpressora.Verificar(foto, agora, _destravarSozinho());
+
+            if (decisao.Aviso != Problema)
+            {
+                if (decisao.Aviso == ProblemaImpressora.Nenhum)
+                    _log.Info($"Impressora '{nome}' voltou ao normal.", Config.Nome);
+                else if (_vigiaImpressora.Desistiu)
+                    _log.Erro($"Impressora '{nome}': {Descrever(decisao.Aviso)}. Não foi possível destravar sozinho " +
+                              $"({_vigiaImpressora.ReiniciosNaUltimaHora} reinício(s) do Spooler na última hora). Aviso mostrado na tela.", Config.Nome);
+                else
+                    _log.Aviso($"Impressora '{nome}': {Descrever(decisao.Aviso)}. Aviso mostrado na tela.", Config.Nome);
+                Problema = decisao.Aviso;
+            }
+
+            var ids = foto.Trabalhos.Select(t => t.Id).ToList();
+            switch (decisao.Acao)
+            {
+                case AcaoRecuperacao.Reimprimir:
+                    var aceitos = SpoolerWin32.Reimprimir(nome, ids);
+                    _log.Aviso($"Fila travada em '{nome}' ({ids.Count} trabalho(s)). Mandando reimprimir, tentativa " +
+                               $"{_vigiaImpressora.ReimpressoesFeitas}/{_vigiaImpressora.MaxReimpressoes} ({aceitos} aceito(s)).", Config.Nome);
+                    break;
+
+                case AcaoRecuperacao.ReiniciarSpooler:
+                    ReiniciarSpoolerEReenviar(nome, decisao.Detectado, ids);
+                    break;
+            }
+        }
+
+        private void ReiniciarSpoolerEReenviar(string nome, ProblemaImpressora motivo, List<int> idsNaFila)
+        {
+            _log.Aviso($"{Descrever(motivo)} em '{nome}'. Reiniciando o Spooler do Windows " +
+                       $"(reinício {_vigiaImpressora.ReiniciosNaUltimaHora}/{_vigiaImpressora.MaxReiniciosPorHora} na última hora)...", Config.Nome);
+
+            bool ok;
+            string detalhe;
+            _reiniciandoSpooler = true;
+            try
+            {
+                ok = SpoolerWin32.ReiniciarSpooler(out detalhe);
+            }
+            finally
+            {
+                _reiniciandoSpooler = false;
+            }
+
+            if (!ok)
+            {
+                _log.Erro($"Não foi possível reiniciar o Spooler: {detalhe}", Config.Nome);
+                return;
+            }
+
+            _log.Info($"Spooler reiniciado ({detalhe}). A fila foi limpa.", Config.Nome);
+
+            // A fila foi apagada: reenvia uma vez os impressos que estavam nela, para não perder o cupom.
+            var reenviar = _impressosGuardados.RetirarParaReenviar(idsNaFila, DateTime.UtcNow);
+            int reenviados = 0;
+            foreach (var dados in reenviar)
+            {
+                try
+                {
+                    var id = RawPrinterHelper.EnviarRaw(nome, dados, "OpenVSPE RAW Print (reenvio)");
+                    _impressosGuardados.Guardar(id, dados, DateTime.UtcNow, jaReenviado: true);
+                    reenviados++;
+                }
+                catch (Exception ex)
+                {
+                    _log.Erro($"Falha ao reenviar impresso após reiniciar o Spooler: {ex.Message}", Config.Nome);
+                }
+            }
+
+            var perdidos = idsNaFila.Count - reenviados;
+            if (reenviados > 0 || perdidos > 0)
+                _log.Aviso($"Reenviado(s) {reenviados} impresso(s) que estavam na fila." +
+                           (perdidos > 0 ? $" {perdidos} trabalho(s) não puderam ser reenviados (já reenviados antes ou de outro programa)." : ""), Config.Nome);
+        }
+
+        /// <summary>Segura um impresso novo enquanto o Spooler está sendo reiniciado (até 2 minutos).</summary>
+        private async Task EsperarSpoolerAsync(CancellationToken ct)
+        {
+            var limite = DateTime.UtcNow.AddMinutes(2);
+            while (_reiniciandoSpooler && DateTime.UtcNow < limite)
+                await Task.Delay(500, ct);
+        }
+
+        public static string Descrever(ProblemaImpressora problema) => problema switch
+        {
+            ProblemaImpressora.Offline => "Impressora desligada ou desconectada",
+            ProblemaImpressora.SemPapel => "Impressora sem papel",
+            ProblemaImpressora.Erro => "Impressora com erro",
+            ProblemaImpressora.FilaTravada => "Fila de impressão travada",
+            ProblemaImpressora.SpoolerParado => "Spooler do Windows parado",
+            _ => "Impressora normal"
+        };
 
         public async ValueTask DisposeAsync()
         {
