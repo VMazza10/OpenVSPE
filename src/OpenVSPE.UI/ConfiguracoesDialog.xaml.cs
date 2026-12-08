@@ -34,6 +34,10 @@ namespace OpenVSPE.UI
 
             chkAbrirComWindows.IsChecked = File.Exists(_atalhoInicializar);
             chkReabrirSozinho.IsChecked = _config.ReabrirSozinho;
+            chkAlertarMudancaIp.IsChecked = _config.AlertarMudancaIp;
+            txtIpConhecido.Text = string.IsNullOrEmpty(_config.IpConhecido)
+                ? "Chame o suporte se o alerta aparecer."
+                : $"IP registrado deste computador: {_config.IpConhecido}";
             chkRemoverSenha.IsEnabled = SenhaTecnico.TemSenha(_config.SenhaTecnico);
         }
 
@@ -50,7 +54,8 @@ namespace OpenVSPE.UI
                 else if (novaSenha.Length > 0)
                     senha = SenhaTecnico.Gerar(novaSenha);
 
-                SalvarOpcoes(chkAbrirComWindows.IsChecked == true, chkReabrirSozinho.IsChecked == true, senha);
+                SalvarOpcoes(chkAbrirComWindows.IsChecked == true, chkReabrirSozinho.IsChecked == true,
+                    chkAlertarMudancaIp.IsChecked == true, senha);
                 DialogResult = true;
             }
             catch (Exception ex)
@@ -59,24 +64,27 @@ namespace OpenVSPE.UI
             }
         }
 
-        private void SalvarOpcoes(bool abrirComWindows, bool reabrirSozinho, string? senha)
+        private void SalvarOpcoes(bool abrirComWindows, bool reabrirSozinho, bool alertarMudancaIp, string? senha)
         {
             var caminhoAtalho = _atalhoInicializar
                 ?? throw new IOException("A pasta Inicializar do Windows não foi encontrada.");
             var atalhoAnterior = File.Exists(caminhoAtalho) ? File.ReadAllBytes(caminhoAtalho) : null;
             var reabrirAnterior = _config.ReabrirSozinho;
+            var alertarIpAnterior = _config.AlertarMudancaIp;
             var senhaAnterior = _config.SenhaTecnico;
 
             try
             {
                 AtualizarAtalho(caminhoAtalho, abrirComWindows);
                 _config.ReabrirSozinho = reabrirSozinho;
+                _config.AlertarMudancaIp = alertarMudancaIp;
                 _config.SenhaTecnico = senha;
                 _configManager.Salvar(_config);
             }
             catch (Exception ex)
             {
                 _config.ReabrirSozinho = reabrirAnterior;
+                _config.AlertarMudancaIp = alertarIpAnterior;
                 _config.SenhaTecnico = senhaAnterior;
                 try
                 {

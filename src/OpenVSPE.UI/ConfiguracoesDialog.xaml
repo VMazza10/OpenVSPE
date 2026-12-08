@@ -10,6 +10,8 @@
                 <CheckBox x:Name="chkAbrirComWindows" Content="Abrir junto com o Windows"/>
                 <CheckBox x:Name="chkReabrirSozinho" Content="Reabrir sozinho se fechar" Margin="0,8,0,0"/>
                 <TextBlock Text="A tela e o motor religam um ao outro." Margin="20,3,0,0"/>
+                <CheckBox x:Name="chkAlertarMudancaIp" Content="Alertar em tela cheia se o IP do computador mudar" Margin="0,8,0,0"/>
+                <TextBlock x:Name="txtIpConhecido" Margin="20,3,0,0"/>
             </StackPanel>
         </GroupBox>
 
