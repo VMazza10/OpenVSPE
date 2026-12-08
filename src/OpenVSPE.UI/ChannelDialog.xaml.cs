@@ -1,9 +1,8 @@
 using RJCP.IO.Ports;
-using System.Net;
-using System.Net.Sockets;
 using System.Windows;
 
 using OpenVSPE.Core.Models;
+using OpenVSPE.Core.Networking;
 
 namespace OpenVSPE.UI
 {
@@ -19,7 +18,6 @@ namespace OpenVSPE.UI
         private OpenVSPE.Core.Models.StopBits _stopBits = OpenVSPE.Core.Models.StopBits.One;
         private OpenVSPE.Core.Models.Handshake _handshake = OpenVSPE.Core.Models.Handshake.None;
         private int _readTimeout = 100;
-        private readonly string _ipLocal;
 
         public ChannelConfig? Resultado { get; private set; }
 
@@ -27,11 +25,9 @@ namespace OpenVSPE.UI
         {
             InitializeComponent();
 
-            _ipLocal = ObterIpLocal();
-
-            // Preenche IP local automaticamente
-            txtIpEscuta.Text = _ipLocal;
-            txtIpEscutaPrinter.Text = _ipLocal;
+            // Escuta em todas as interfaces por padrão: não depende do IP local, que pode mudar
+            txtIpEscuta.Text = IpEscuta.TodasInterfaces;
+            txtIpEscutaPrinter.Text = IpEscuta.TodasInterfaces;
 
             CarregarPortasCom();
             CarregarImpressoras();
@@ -150,7 +146,8 @@ namespace OpenVSPE.UI
                 }
 
                 var porta = int.TryParse(txtPortaTcp.Text, out var p) ? p : 9100;
-                var ip = string.IsNullOrWhiteSpace(txtIpEscuta.Text) ? _ipLocal : txtIpEscuta.Text.Trim();
+                if (!ValidarIp(txtIpEscuta.Text)) return;
+                var ip = IpEscuta.Normalizar(txtIpEscuta.Text);
 
                 // Gera titulo estilo VSPE: "TCP COM8 : 9100"
                 var nome = string.IsNullOrWhiteSpace(txtNome.Text) ? $"TCP {com} : {porta}" : txtNome.Text.Trim();
@@ -183,7 +180,8 @@ namespace OpenVSPE.UI
                 }
 
                 var porta = int.TryParse(txtPortaTcpPrinter.Text, out var p) ? p : 9100;
-                var ip = string.IsNullOrWhiteSpace(txtIpEscutaPrinter.Text) ? _ipLocal : txtIpEscutaPrinter.Text.Trim();
+                if (!ValidarIp(txtIpEscutaPrinter.Text)) return;
+                var ip = IpEscuta.Normalizar(txtIpEscutaPrinter.Text);
                 
                 // Trata a impressora SCREEN
                 if (impressora.StartsWith("SCREEN"))
@@ -211,31 +209,17 @@ namespace OpenVSPE.UI
         }
 
         /// <summary>
-        /// Obtem o IP local da maquina (primeiro IPv4 que nao seja loopback).
+        /// Aceita IPs e os apelidos 0.0.0.0 / vazio / localhost. Mostra aviso se o texto for inválido.
         /// </summary>
-        private static string ObterIpLocal()
+        private bool ValidarIp(string texto)
         {
-            try
-            {
-                using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-                socket.Connect("8.8.8.8", 80);
-                if (socket.LocalEndPoint is IPEndPoint ep)
-                    return ep.Address.ToString();
-            }
-            catch { }
+            if (IpEscuta.EhValido(texto)) return true;
 
-            try
-            {
-                var host = Dns.GetHostEntry(Dns.GetHostName());
-                foreach (var ip in host.AddressList)
-                {
-                    if (ip.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(ip))
-                        return ip.ToString();
-                }
-            }
-            catch { }
-
-            return "0.0.0.0";
+            System.Windows.MessageBox.Show(
+                $"Interface IP '{texto}' inválida.\n\nUse 0.0.0.0 para escutar em todas as interfaces (recomendado), " +
+                "127.0.0.1/localhost para aceitar só conexões deste PC, ou um IP deste PC.",
+                "Validacao", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
         }
 
         private static void SelecionarCombo(System.Windows.Controls.ComboBox combo, string texto)
