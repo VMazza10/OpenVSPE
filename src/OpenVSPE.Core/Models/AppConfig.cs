@@ -30,5 +30,16 @@ namespace OpenVSPE.Core.Models
         /// e trocado só quando o técnico aceita um IP novo.
         /// </summary>
         public string? IpConhecido { get; set; }
+
+        /// <summary>
+        /// Quando verdadeiro, mostra um aviso se a impressora ficar offline, sem papel, com erro ou com a fila travada. Padrão: ligado.
+        /// </summary>
+        public bool AlertarImpressora { get; set; } = true;
+
+        /// <summary>
+        /// Quando verdadeiro, o motor destrava a fila sozinho: reimprime até 2 vezes e, se não resolver,
+        /// reinicia o Spooler e reenvia o impresso. Padrão: ligado.
+        /// </summary>
+        public bool DestravarFilaSozinho { get; set; } = true;
     }
 }

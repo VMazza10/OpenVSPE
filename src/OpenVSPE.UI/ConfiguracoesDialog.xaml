@@ -12,6 +12,9 @@
                 <TextBlock Text="A tela e o motor religam um ao outro." Margin="20,3,0,0"/>
                 <CheckBox x:Name="chkAlertarMudancaIp" Content="Avisar se o IP do computador mudar" Margin="0,8,0,0"/>
                 <TextBlock x:Name="txtIpConhecido" Margin="20,3,0,0"/>
+                <CheckBox x:Name="chkAlertarImpressora" Content="Avisar se a impressora estiver offline, sem papel ou travada" Margin="0,8,0,0"/>
+                <CheckBox x:Name="chkDestravarFila" Content="Destravar a fila de impressão sozinho" Margin="0,8,0,0"/>
+                <TextBlock Text="Reimprime 2 vezes. Se não resolver, reinicia o Spooler e reenvia o impresso." Margin="20,3,0,0" TextWrapping="Wrap"/>
             </StackPanel>
         </GroupBox>
 

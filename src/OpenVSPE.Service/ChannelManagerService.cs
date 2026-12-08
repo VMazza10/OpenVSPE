@@ -50,7 +50,8 @@ namespace OpenVSPE.Service
                         { 
                             Status = canal.Status, 
                             Erro = canal.UltimoErro, 
-                            Conexoes = canal.ConexoesAtivas 
+                            Conexoes = canal.ConexoesAtivas,
+                            Impressora = canal is PrinterChannel impressora ? impressora.Problema : default
                         };
                     }
                     else
@@ -134,7 +135,8 @@ namespace OpenVSPE.Service
                             canal = config.Tipo switch
                             {
                                 ChannelType.Serial => new NativeWin32SerialChannel(config, _log),
-                                ChannelType.Printer => new PrinterChannel(config, _log),
+                                ChannelType.Printer => new PrinterChannel(config, _log,
+                                    () => _configManager.Carregar().DestravarFilaSozinho),
                                 _ => throw new NotSupportedException($"Tipo de canal não suportado: {config.Tipo}")
                             };
                             _canais[config.Id] = canal;

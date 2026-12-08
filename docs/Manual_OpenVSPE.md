@@ -25,7 +25,7 @@ A instalação é quase toda automática:
 
 Depois disso, sempre que o computador ligar, o ícone do OpenVSPE fica na bandeja do sistema, perto do relógio.
 
-Se alguém fechar o programa, ele abre de novo sozinho em poucos segundos (veja "Reabrir sozinho se fechar" em Configurações). Se ele travar sem fechar, rode o `Reabrir_OpenVSPE.bat` da pasta `C:\Program Files (x86)\OpenVSPE\ui`. Ele fecha o que tiver sobrado aberto e abre o OpenVSPE de novo, sempre com uma cópia só.
+Se alguém fechar o programa, ele abre de novo sozinho em poucos segundos (veja "Reabrir sozinho se fechar" em Configurações). Desde a versão 2.0.14, o instalador também cria a tarefa agendada `\OpenVSPE\Vigia`, que confere a cada minuto se o OpenVSPE está aberto e abre de novo se a tela e o motor tiverem caído juntos. Ela respeita as opções "Abrir junto com o Windows" e "Reabrir sozinho se fechar". O instalador cria ainda a tarefa `\OpenVSPE\ReiniciarSpooler`, usada para destravar a fila de impressão (veja Configurações). Se ele travar sem fechar, rode o `Reabrir_OpenVSPE.bat` da pasta `C:\Program Files (x86)\OpenVSPE\ui`. Ele fecha o que tiver sobrado aberto e abre o OpenVSPE de novo, sempre com uma cópia só.
 
 Para desinstalar, abra o mesmo instalador (`OpenVSPE_V*.exe`) e clique em **Desinstalar**. Ele fecha o programa, apaga os arquivos, os atalhos e a regra do firewall, e pergunta se deve apagar também os canais e os logs. Escolha **Não** se for instalar de novo.
 
@@ -70,6 +70,8 @@ Abra **Configurações** na barra superior, ao lado de **Salvar**, ou pelo menu 
 - **Abrir junto com o Windows** cria ou remove o atalho `OpenVSPE.lnk` da pasta Inicializar do usuário.
 - **Reabrir sozinho se fechar** vem ligado por padrão. A tela e o motor religam um ao outro em poucos segundos. Com o vigia ligado, **Sair** mostra um aviso. Para fechar a tela, desmarque a opção, clique em **Salvar** e use **Sair** na bandeja. O motor continua rodando.
 - **Avisar se o IP do computador mudar** vem ligado por padrão. Na primeira vez que a tela abre, o OpenVSPE grava o IP do computador. Se esse IP sumir do computador por mais de 15 segundos (e houver outro no lugar), aparece um aviso sempre na frente das outras janelas: "O IP mudou. Chame o suporte.", com o IP de antes e o de agora. O aviso fica aberto até alguém clicar em **Fechar**. Ao fechar, o IP atual passa a ser o IP registrado. Se o IP antigo voltar antes disso, o aviso some sozinho. Uma VPN ou placa de rede extra não dispara o aviso, nem a falta total de rede (cabo solto).
+- **Avisar se a impressora estiver offline, sem papel ou travada** vem ligado por padrão. O motor confere a impressora e a fila do Windows a cada 5 segundos. Se um problema durar mais de 15 segundos, aparece um aviso simples, sempre na frente: "A impressora está sem papel.", "A impressora está desligada ou desconectada.", "A impressora está com erro." ou "A impressão travou. Chame o suporte.". O aviso some sozinho quando o problema acaba. Se alguém clicar em **Fechar**, ele só volta se o problema mudar ou acontecer de novo. Na lista de canais, o status da impressora também mostra o problema em laranja. Obs.: "sem papel" e "tampa aberta" só aparecem se o driver da impressora avisar o Windows. Com driver genérico (`Generic / Text Only`), o problema aparece como fila travada.
+- **Destravar a fila de impressão sozinho** vem ligado por padrão. Quando um impresso fica parado na fila por mais de 1 minuto, com a impressora sem erro, o OpenVSPE primeiro manda o Windows reimprimir (até 2 vezes, com 30 segundos entre cada tentativa), sem apagar nada. Se continuar travado, ele reinicia o Spooler do Windows, o que limpa a fila, e reenvia os impressos que estavam nela (cada impresso é reenviado uma vez só). Se o Spooler parar, ele também é religado. São no máximo 3 reinícios do Spooler por hora; passou disso, aparece o aviso para chamar o suporte. Tudo fica registrado no log do dia e, para o reinício do Spooler, em `C:\ProgramData\OpenVSPE\logs\spooler-recuperacao.txt`. Impressora desligada ou sem papel não dispara o reinício, porque isso não resolveria e apagaria os impressos.
 - **Senha do técnico** protege o acesso a **Configurações**. Digite uma senha e clique em **Salvar** para definir ou trocar. Deixe o campo em branco para manter a senha atual. Para retirá-la, marque **Remover senha** e salve.
 - **Reiniciar motor** religa o motor sem reiniciar o Windows.
 - **Exportar canais** salva a lista em um arquivo `.json`. **Importar canais** valida o arquivo e pede confirmação antes de substituir os canais atuais. A importação preserva a senha e as demais opções.
@@ -92,4 +94,8 @@ Quase sempre o campo NomeImpressora está diferente do nome no Windows. Abra o p
 
 ### Preciso deixar a tela do OpenVSPE aberta?
 
-Não. Ao fechar no X, a janela vai para a bandeja, perto do relógio, e o serviço continua rodando. O programa também inicia sozinho com o Windows.
+Não. Ao fechar no X, a janela vai para a bandeja, perto do relógio, e o motor continua rodando. O programa também inicia sozinho com o Windows.
+
+### A impressão travou e o aviso "A impressão travou. Chame o suporte." apareceu
+
+O OpenVSPE já tentou reimprimir e reiniciar o Spooler sozinho e não resolveu. Confira o cabo USB e se a impressora liga, abra a fila da impressora no Windows e veja se há algum erro, e olhe o log do dia (botão "Logs") e o arquivo `spooler-recuperacao.txt` na mesma pasta. Se a instalação for anterior à versão 2.0.14, reinstale para criar a tarefa que reinicia o Spooler.

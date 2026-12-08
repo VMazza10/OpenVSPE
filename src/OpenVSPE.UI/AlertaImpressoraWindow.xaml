@@ -1,0 +1,19 @@
+<Window x:Class="OpenVSPE.UI.AlertaImpressoraWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="OpenVSPE - Impressora"
+        Width="480" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" Topmost="True"
+        ShowInTaskbar="True" ShowActivated="True" Background="#F0F0F0">
+    <StackPanel Margin="24">
+        <TextBlock x:Name="txtTitulo"
+                   FontSize="26" FontWeight="Bold" Foreground="#B00020"
+                   TextWrapping="Wrap" TextAlignment="Center"/>
+        <TextBlock x:Name="txtDetalhe" FontSize="14" Foreground="#444" Margin="0,12,0,0"
+                   TextWrapping="Wrap" TextAlignment="Center"/>
+        <TextBlock x:Name="txtImpressora" FontSize="12" Foreground="#777" Margin="0,8,0,0"
+                   TextWrapping="Wrap" TextAlignment="Center"/>
+        <Button Content="Fechar" Width="110" Padding="4,8" Margin="0,20,0,0"
+                HorizontalAlignment="Center" IsCancel="True" Click="btnFechar_Click"/>
+    </StackPanel>
+</Window>

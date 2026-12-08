@@ -26,7 +26,7 @@ namespace OpenVSPE.Printing
         private static extern bool ClosePrinter(IntPtr hPrinter);
 
         [DllImport("winspool.drv", EntryPoint = "StartDocPrinterA", SetLastError = true, CharSet = CharSet.Ansi)]
-        private static extern bool StartDocPrinter(IntPtr hPrinter, int level, [In] DOCINFOA di);
+        private static extern int StartDocPrinter(IntPtr hPrinter, int level, [In] DOCINFOA di);
 
         [DllImport("winspool.drv", EntryPoint = "EndDocPrinter", SetLastError = true)]
         private static extern bool EndDocPrinter(IntPtr hPrinter);
@@ -84,6 +84,15 @@ namespace OpenVSPE.Printing
         /// <returns>true se enviado com sucesso</returns>
         public static bool SendRawData(string printerName, byte[] data, string documentName = "OpenVSPE RAW Print")
         {
+            EnviarRaw(printerName, data, documentName);
+            return true;
+        }
+
+        /// <summary>
+        /// Igual ao <see cref="SendRawData"/>, mas devolve o número do trabalho na fila do Windows.
+        /// </summary>
+        public static int EnviarRaw(string printerName, byte[] data, string documentName = "OpenVSPE RAW Print")
+        {
             IntPtr hPrinter = IntPtr.Zero;
 
             try
@@ -99,7 +108,8 @@ namespace OpenVSPE.Printing
                     pDataType = "RAW"
                 };
 
-                if (!StartDocPrinter(hPrinter, 1, docInfo))
+                int idTrabalho = StartDocPrinter(hPrinter, 1, docInfo);
+                if (idTrabalho == 0)
                     throw new InvalidOperationException($"Falha em StartDocPrinter. Erro: {Marshal.GetLastWin32Error()}");
 
                 try
@@ -133,7 +143,7 @@ namespace OpenVSPE.Printing
                     EndDocPrinter(hPrinter);
                 }
 
-                return true;
+                return idTrabalho;
             }
             finally
             {

@@ -61,6 +61,10 @@ namespace OpenVSPE.Setup
 
         private void PerformUninstall(bool apagarCanais)
         {
+            // Tira o vigia agendado antes de fechar, senão ele reabre o programa no meio da remoção.
+            UpdateUI("Removendo tarefas agendadas...", 5);
+            RemoverTarefasAgendadas();
+
             UpdateUI("Fechando o OpenVSPE...", 10);
             StopExistingProcesses();
 
@@ -112,6 +116,8 @@ namespace OpenVSPE.Setup
             CheckAndInstallDotNet8();
 
             UpdateUI("Parando processos anteriores...", 10);
+            // Tira o vigia agendado antes de fechar, senão ele reabre o programa enquanto os arquivos são trocados.
+            RemoverTarefasAgendadas();
             StopExistingProcesses();
 
             UpdateUI("Limpando diretórios de destino...", 20);
@@ -159,8 +165,11 @@ namespace OpenVSPE.Setup
             UpdateUI("Configurando Firewall...", 85);
             ConfigureFirewall();
 
-            UpdateUI("Criando atalhos...", 95);
+            UpdateUI("Criando atalhos...", 92);
             CreateShortcut();
+
+            UpdateUI("Configurando vigia e destravamento da impressora...", 95);
+            ConfigurarTarefasAgendadas();
 
             UpdateUI("Abrindo OpenVSPE...", 98);
             LaunchApp();
@@ -265,6 +274,21 @@ namespace OpenVSPE.Setup
             Thread.Sleep(1000);
             ExecuteCommand("sc.exe", "delete OpenVSPE");
             Thread.Sleep(1000);
+        }
+
+        // Cria \OpenVSPE\Vigia (reabre o OpenVSPE se cair) e \OpenVSPE\ReiniciarSpooler (destrava a fila).
+        // Uma falha aqui não impede a instalação: o resto do OpenVSPE funciona sem as tarefas.
+        private void ConfigurarTarefasAgendadas()
+        {
+            string script = Path.Combine(_targetDir, "service", "tarefas-openvspe.ps1");
+            if (!File.Exists(script)) return;
+            ExecuteCommand("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\" -PastaInstalacao \"{_targetDir}\"");
+        }
+
+        private void RemoverTarefasAgendadas()
+        {
+            ExecuteCommand("schtasks.exe", "/delete /tn \"\\OpenVSPE\\Vigia\" /f");
+            ExecuteCommand("schtasks.exe", "/delete /tn \"\\OpenVSPE\\ReiniciarSpooler\" /f");
         }
 
         private void ConfigureFirewall()

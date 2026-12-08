@@ -1,3 +1,5 @@
+using OpenVSPE.Core.Impressora;
+
 namespace OpenVSPE.Core.Models
 {
     /// <summary>
@@ -8,5 +10,8 @@ namespace OpenVSPE.Core.Models
         public ChannelStatus Status { get; set; }
         public string? Erro { get; set; }
         public int Conexoes { get; set; }
+
+        /// <summary>Só para canais Printer: problema confirmado da impressora (Nenhum se está tudo bem).</summary>
+        public ProblemaImpressora Impressora { get; set; }
     }
 }
