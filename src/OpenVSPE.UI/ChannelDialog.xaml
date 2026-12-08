@@ -38,9 +38,15 @@
                     <TextBlock Text="Local TCP Port:" Margin="0,0,0,4"/>
                     <TextBox x:Name="txtPortaTcp" Text="9100" FontSize="13" Padding="4"/>
                     <TextBlock Text="Interface IP:" Margin="0,8,0,4"/>
-                    <TextBox x:Name="txtIpEscuta" FontSize="13" Padding="4"
-                             ToolTip="0.0.0.0 = todas as interfaces (recomendado): continua funcionando se o IP do PC mudar.&#x0a;127.0.0.1 / localhost = só aceita conexões vindas deste mesmo PC."/>
-                    <TextBlock Text="0.0.0.0 = todas as interfaces (recomendado)" FontSize="11" Foreground="Gray" Margin="0,2,0,0"/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Usar 0.0.0.0" Margin="6,0,0,0" Padding="8,2"
+                                Tag="txtIpEscuta" Click="btnUsarTodas_Click"
+                                ToolTip="Preenche 0.0.0.0, que funciona com qualquer IP deste computador."/>
+                        <TextBox x:Name="txtIpEscuta" FontSize="13" Padding="4"
+                                 ToolTip="0.0.0.0 = todas as interfaces (recomendado): continua funcionando se o IP do PC mudar.&#x0a;127.0.0.1 / localhost = só aceita conexões vindas deste mesmo PC."/>
+                    </DockPanel>
+                    <TextBlock Text="Deixe 0.0.0.0: funciona com qualquer IP deste computador. Não precisa trocar aqui quando o IP mudar."
+                               FontSize="11" Foreground="Gray" Margin="0,2,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
             </GroupBox>
 
@@ -68,9 +74,15 @@
                     <TextBlock Text="Local TCP Port:" Margin="0,0,0,4"/>
                     <TextBox x:Name="txtPortaTcpPrinter" Text="9100" FontSize="13" Padding="4"/>
                     <TextBlock Text="Interface IP:" Margin="0,8,0,4"/>
-                    <TextBox x:Name="txtIpEscutaPrinter" FontSize="13" Padding="4"
-                             ToolTip="0.0.0.0 = todas as interfaces (recomendado): continua funcionando se o IP do PC mudar.&#x0a;127.0.0.1 / localhost = só aceita conexões vindas deste mesmo PC."/>
-                    <TextBlock Text="0.0.0.0 = todas as interfaces (recomendado)" FontSize="11" Foreground="Gray" Margin="0,2,0,0"/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Usar 0.0.0.0" Margin="6,0,0,0" Padding="8,2"
+                                Tag="txtIpEscutaPrinter" Click="btnUsarTodas_Click"
+                                ToolTip="Preenche 0.0.0.0, que funciona com qualquer IP deste computador."/>
+                        <TextBox x:Name="txtIpEscutaPrinter" FontSize="13" Padding="4"
+                                 ToolTip="0.0.0.0 = todas as interfaces (recomendado): continua funcionando se o IP do PC mudar.&#x0a;127.0.0.1 / localhost = só aceita conexões vindas deste mesmo PC."/>
+                    </DockPanel>
+                    <TextBlock Text="Deixe 0.0.0.0: funciona com qualquer IP deste computador. Não precisa trocar aqui quando o IP mudar."
+                               FontSize="11" Foreground="Gray" Margin="0,2,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
             </GroupBox>
 

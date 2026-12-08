@@ -111,6 +111,14 @@ namespace OpenVSPE.UI
             painelImpressora.Visibility = isSerial ? Visibility.Collapsed : Visibility.Visible;
         }
 
+        private void btnUsarTodas_Click(object sender, RoutedEventArgs e)
+        {
+            var campo = ((FrameworkElement)sender).Tag as string == nameof(txtIpEscutaPrinter)
+                ? txtIpEscutaPrinter
+                : txtIpEscuta;
+            campo.Text = IpEscuta.TodasInterfaces;
+        }
+
         private void btnSettings_Click(object sender, RoutedEventArgs e)
         {
             var dlg = new SerialSettingsDialog { Owner = this };
