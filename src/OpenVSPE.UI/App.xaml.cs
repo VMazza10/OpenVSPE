@@ -20,6 +20,13 @@ public partial class App : System.Windows.Application
 
         if (!createdNew)
         {
+            // Já está aberto e pediram a tela (atalho da área de trabalho): traz a janela aberta para a frente.
+            if (e.Args.Contains(Vigia.ArgumentoMostrarTela) && PedirParaMostrarTelaAberta())
+            {
+                System.Windows.Application.Current.Shutdown();
+                return;
+            }
+
             // Já está aberto: o vigia agendado e o vigia do motor saem sem avisar nada.
             if (!e.Args.Contains(Vigia.ArgumentoReaberturaTela) && !peloVigiaAgendado)
                 System.Windows.MessageBox.Show("O OpenVSPE já está em execução.", "Aviso", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -48,6 +55,20 @@ public partial class App : System.Windows.Application
         catch { }
 
         base.OnStartup(e);
+    }
+
+    // Avisa a tela já aberta para aparecer. Falha (ex.: a aberta roda como administrador) cai no aviso antigo.
+    private static bool PedirParaMostrarTelaAberta()
+    {
+        try
+        {
+            using var evento = EventWaitHandle.OpenExisting(Vigia.EventoMostrarTela);
+            return evento.Set();
+        }
+        catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or UnauthorizedAccessException or IOException)
+        {
+            return false;
+        }
     }
 
     private static bool VigiaAgendadoPodeAbrir()

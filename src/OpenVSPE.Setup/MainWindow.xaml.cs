@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.IO;
 using System.ServiceProcess;
+using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Media;
 using Microsoft.Win32;
 
 namespace OpenVSPE.Setup
@@ -13,17 +15,50 @@ namespace OpenVSPE.Setup
         public MainWindow()
         {
             InitializeComponent();
+            MostrarVersao();
             if (Directory.Exists(_targetDir))
             {
-                lblStatus.Text = "O OpenVSPE já está instalado neste computador. Você pode atualizar para esta versão ou desinstalar.";
+                lblStatus.Text = "O OpenVSPE já está instalado neste computador.";
+                lblDica.Text = "Você pode atualizar para esta versão (os canais configurados são mantidos) ou desinstalar.";
+                txtIcone.Text = "\uE895"; // setas de atualizar
                 btnInstall.Content = "Atualizar";
                 btnUninstall.Visibility = Visibility.Visible;
             }
         }
 
+        // O instalador se chama OpenVSPE_V2.0.16.exe: mostra essa versão no cabeçalho.
+        private void MostrarVersao()
+        {
+            var nome = Path.GetFileNameWithoutExtension(Environment.ProcessPath ?? "");
+            var achou = Regex.Match(nome, @"[vV](\d+\.\d+\.\d+)");
+            if (!achou.Success) return;
+            lblVersao.Text = "Versão " + achou.Groups[1].Value;
+            bordaVersao.Visibility = Visibility.Visible;
+        }
+
+        private void MostrarProgresso()
+        {
+            btnInstall.IsEnabled = btnCancel.IsEnabled = btnUninstall.IsEnabled = false;
+            painelProgresso.Visibility = Visibility.Visible;
+            lblDica.Visibility = Visibility.Collapsed;
+            txtIcone.Text = "\uE896"; // download
+        }
+
+        private void MostrarErro()
+        {
+            btnInstall.IsEnabled = btnCancel.IsEnabled = btnUninstall.IsEnabled = true;
+            txtIcone.Text = "\uE783"; // erro
+            txtIcone.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x70, 0x70));
+            bordaIcone.Background = new SolidColorBrush(Color.FromArgb(0x22, 0xFF, 0x70, 0x70));
+        }
+
         // Ao terminar, só o "Concluir" faz sentido na tela.
         private void MostrarSoConcluir()
         {
+            txtIcone.Text = "\uE73E"; // check
+            txtIcone.Foreground = new SolidColorBrush(Color.FromRgb(0x4C, 0xD9, 0x7B));
+            bordaIcone.Background = new SolidColorBrush(Color.FromArgb(0x22, 0x4C, 0xD9, 0x7B));
+
             btnCancel.Visibility = btnUninstall.Visibility = Visibility.Collapsed;
             btnInstall.Content = "Concluir";
             btnInstall.IsEnabled = true;
@@ -42,9 +77,8 @@ namespace OpenVSPE.Setup
 
             try
             {
-                btnInstall.IsEnabled = btnCancel.IsEnabled = btnUninstall.IsEnabled = false;
-                pbProgress.Visibility = Visibility.Visible;
-                lblSubStatus.Visibility = Visibility.Visible;
+                lblStatus.Text = "Removendo o OpenVSPE...";
+                MostrarProgresso();
 
                 await Task.Run(() => PerformUninstall(apagarCanais));
 
@@ -54,8 +88,9 @@ namespace OpenVSPE.Setup
             }
             catch (Exception ex)
             {
+                lblStatus.Text = "Não foi possível desinstalar.";
+                MostrarErro();
                 MessageBox.Show($"Erro durante a desinstalação: {ex.Message}", "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
-                btnInstall.IsEnabled = btnCancel.IsEnabled = btnUninstall.IsEnabled = true;
             }
         }
 
@@ -93,20 +128,24 @@ namespace OpenVSPE.Setup
         {
             try
             {
-                btnInstall.IsEnabled = btnCancel.IsEnabled = btnUninstall.IsEnabled = false;
-                pbProgress.Visibility = Visibility.Visible;
-                lblSubStatus.Visibility = Visibility.Visible;
+                bool atualizando = btnUninstall.Visibility == Visibility.Visible;
+                lblStatus.Text = atualizando ? "Atualizando o OpenVSPE..." : "Instalando o OpenVSPE...";
+                MostrarProgresso();
 
                 await Task.Run(() => PerformInstallation());
 
-                lblStatus.Text = "Instalação concluída com sucesso!";
-                lblSubStatus.Text = "O atalho foi criado na sua área de trabalho.";
+                lblStatus.Text = atualizando ? "Atualização concluída!" : "Instalação concluída!";
+                lblSubStatus.Text = "O OpenVSPE já está aberto. Ao fechar a janela, ele continua funcionando perto do relógio do Windows.";
+                lblSubStatus.TextWrapping = TextWrapping.Wrap;
+                lblSubStatus.TextTrimming = TextTrimming.None;
+                lblPercentual.Visibility = Visibility.Collapsed;
                 MostrarSoConcluir();
             }
             catch (Exception ex)
             {
+                lblStatus.Text = "Não foi possível instalar.";
+                MostrarErro();
                 MessageBox.Show($"Erro durante a instalação: {ex.Message}", "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
-                btnInstall.IsEnabled = btnCancel.IsEnabled = btnUninstall.IsEnabled = true;
             }
         }
 
@@ -198,7 +237,13 @@ namespace OpenVSPE.Setup
 
                 if (File.Exists(uiExe))
                 {
-                    Process.Start(new ProcessStartInfo(uiExe) { UseShellExecute = true });
+                    // "--mostrar": abre a janela na tela, não só na bandeja, para o cliente ver o programa.
+                    Process.Start(new ProcessStartInfo(uiExe)
+                    {
+                        UseShellExecute = true,
+                        WorkingDirectory = uiDir,
+                        Arguments = "--mostrar"
+                    });
                 }
             }
             catch { }
@@ -210,6 +255,7 @@ namespace OpenVSPE.Setup
             {
                 lblSubStatus.Text = status;
                 pbProgress.Value = progress;
+                lblPercentual.Text = $"{progress:0}%";
             });
         }
 
@@ -320,7 +366,8 @@ namespace OpenVSPE.Setup
 
             // 1. Atalho no Desktop
             string desktopShortcut = Path.Combine(desktop, "OpenVSPE.lnk");
-            string psDesktop = $"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{desktopShortcut}'); $s.TargetPath='{targetPath}'; $s.WorkingDirectory='{workDir}'; $s.IconLocation='{iconPath},0'; $s.Save()";
+            // "--mostrar": quem clica no atalho quer ver a janela. O atalho de inicialização (abaixo) não usa, fica na bandeja.
+            string psDesktop = $"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{desktopShortcut}'); $s.TargetPath='{targetPath}'; $s.Arguments='--mostrar'; $s.WorkingDirectory='{workDir}'; $s.IconLocation='{iconPath},0'; $s.Save()";
             ExecuteCommand("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -Command \"{psDesktop}\"");
 
             // 2. Atalho na Inicialização (Startup do Windows)

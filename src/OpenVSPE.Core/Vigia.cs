@@ -16,6 +16,15 @@ namespace OpenVSPE.Core
         /// <summary>Argumento usado pela tarefa agendada \OpenVSPE\Vigia (criada pelo instalador).</summary>
         public const string ArgumentoVigiaAgendado = "--vigia-agendado";
 
+        /// <summary>
+        /// Abre a tela visível em vez de só na bandeja. Usado pelo instalador ao terminar
+        /// e pelo atalho da área de trabalho; o atalho de inicialização do Windows não usa.
+        /// </summary>
+        public const string ArgumentoMostrarTela = "--mostrar";
+
+        /// <summary>Sinal para a tela já aberta aparecer (quando alguém abre o atalho de novo).</summary>
+        public const string EventoMostrarTela = "OpenVSPE_MostrarTela_Evento";
+
         public static string? AcharExeTela(string pastaUi)
         {
             try

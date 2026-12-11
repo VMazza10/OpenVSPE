@@ -1,7 +1,7 @@
 <Window x:Class="OpenVSPE.Setup.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="OpenVSPE Setup" Height="400" Width="650"
+        Title="Instalador do OpenVSPE" Height="420" Width="660"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
         Background="#1E1E1E" Foreground="White" BorderThickness="0">
     <Window.Resources>
@@ -14,18 +14,19 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="4">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="6">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Setter Property="Cursor" Value="Hand"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Background" Value="#00CFD5"/>
                 </Trigger>
                 <Trigger Property="IsPressed" Value="True">
-                    <Setter Property="Background" Value="#1E1E1E"/>
+                    <Setter Property="Background" Value="#008C93"/>
                 </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Opacity" Value="0.5"/>
@@ -44,7 +45,7 @@
                         <Border x:Name="border" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="4">
+                                CornerRadius="6">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                     </ControlTemplate>
@@ -70,32 +71,97 @@
     </Window.Resources>
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="100"/>
+            <RowDefinition Height="110"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="60"/>
+            <RowDefinition Height="64"/>
         </Grid.RowDefinitions>
 
-        <!-- Header -->
-        <Border Background="#00ADB5" Grid.Row="0">
-            <StackPanel VerticalAlignment="Center" Margin="20,0">
-                <TextBlock Text="OpenVSPE" FontSize="32" FontWeight="Bold" Foreground="White"/>
-                <TextBlock Text="Instalação do Sistema de Emulação" FontSize="14" Opacity="0.8"/>
-            </StackPanel>
+        <!-- Cabeçalho: faixa teal em degradê, com ícone e versão -->
+        <Border Grid.Row="0">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#00ADB5" Offset="0"/>
+                    <GradientStop Color="#00737A" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
+            <Grid Margin="28,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Width="56" Height="56" CornerRadius="14" Background="#26FFFFFF"
+                        BorderBrush="#40FFFFFF" BorderThickness="1" VerticalAlignment="Center">
+                    <TextBlock Text="&#xE749;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="White"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="16,0,0,0">
+                    <TextBlock Text="OpenVSPE" FontSize="30" FontWeight="SemiBold" Foreground="White"/>
+                    <TextBlock Text="Instalação do Sistema de Emulação" FontSize="13" Foreground="#DDFFFFFF"/>
+                </StackPanel>
+
+                <Border Grid.Column="2" x:Name="bordaVersao" Background="#33000000" CornerRadius="10"
+                        Padding="10,3" VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock x:Name="lblVersao" FontSize="12" Foreground="White"/>
+                </Border>
+            </Grid>
         </Border>
 
-        <!-- Content -->
-        <StackPanel Grid.Row="1" Margin="30" VerticalAlignment="Center">
-            <TextBlock x:Name="lblStatus" Text="Pronto para instalar o OpenVSPE no seu computador."
-                       TextWrapping="Wrap" FontSize="16" Margin="0,0,0,20" Foreground="#EEEEEE"/>
+        <!-- Conteúdo: ícone de estado, mensagem e progresso -->
+        <Grid Grid.Row="1" Margin="32,0" VerticalAlignment="Center">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-            <ProgressBar x:Name="pbProgress" Height="25" Foreground="#00ADB5" Background="#393E46"
-                         BorderThickness="0" Visibility="Collapsed"/>
-            <TextBlock x:Name="lblSubStatus" Text="" FontSize="12" Opacity="0.6" Margin="0,5,0,0" Visibility="Collapsed"/>
-        </StackPanel>
+            <Border x:Name="bordaIcone" Width="48" Height="48" CornerRadius="24" Background="#2200ADB5"
+                    VerticalAlignment="Top" Margin="0,2,18,0">
+                <TextBlock x:Name="txtIcone" Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                           Foreground="#00CFD5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+
+            <StackPanel Grid.Column="1">
+                <TextBlock x:Name="lblStatus" Text="Pronto para instalar o OpenVSPE neste computador."
+                           TextWrapping="Wrap" FontSize="17" FontWeight="SemiBold" Foreground="#F2F2F2"/>
+                <TextBlock x:Name="lblDica" TextWrapping="Wrap" FontSize="13" Foreground="#A8A8A8" Margin="0,6,0,0"
+                           Text="Ao terminar, o OpenVSPE abre sozinho. Ele continua funcionando perto do relógio do Windows (bandeja) quando a janela é fechada."/>
+
+                <Grid x:Name="painelProgresso" Margin="0,18,0,0" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <ProgressBar x:Name="pbProgress" Grid.ColumnSpan="2" Height="8" Foreground="#00ADB5" Background="#33393E46">
+                        <ProgressBar.Template>
+                            <ControlTemplate TargetType="ProgressBar">
+                                <Grid>
+                                    <Border CornerRadius="4" Background="{TemplateBinding Background}"/>
+                                    <Border x:Name="PART_Track"/>
+                                    <Border x:Name="PART_Indicator" CornerRadius="4" HorizontalAlignment="Left"
+                                            Background="{TemplateBinding Foreground}"/>
+                                </Grid>
+                            </ControlTemplate>
+                        </ProgressBar.Template>
+                    </ProgressBar>
+
+                    <TextBlock x:Name="lblSubStatus" Grid.Row="1" Text="" FontSize="12" Foreground="#9A9A9A"
+                               Margin="0,8,0,0" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="lblPercentual" Grid.Row="1" Grid.Column="1" Text="0%" FontSize="12"
+                               Foreground="#00CFD5" FontWeight="SemiBold" Margin="12,8,0,0"/>
+                </Grid>
+            </StackPanel>
+        </Grid>
 
         <!-- Rodapé: crédito à esquerda, ações à direita, em colunas para nunca se sobreporem -->
-        <Border Background="#252525" Grid.Row="2">
-            <Grid Margin="20,0">
+        <Border Background="#252525" Grid.Row="2" BorderBrush="#2F2F2F" BorderThickness="0,1,0,0">
+            <Grid Margin="24,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -105,11 +171,11 @@
                            VerticalAlignment="Center" FontSize="11" Opacity="0.5" FontStyle="Italic"/>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="btnUninstall" Content="Desinstalar" Click="btnUninstall_Click" Width="100" Height="35" Margin="5,0,25,0"
+                    <Button x:Name="btnUninstall" Content="Desinstalar" Click="btnUninstall_Click" Width="104" Height="36" Margin="5,0,25,0"
                             Style="{StaticResource DangerButton}" Visibility="Collapsed"/>
-                    <Button x:Name="btnCancel" Content="Cancelar" Click="btnCancel_Click" Width="100" Height="35" Margin="5,0"
+                    <Button x:Name="btnCancel" Content="Cancelar" Click="btnCancel_Click" Width="104" Height="36" Margin="5,0"
                             Style="{StaticResource SecondaryButton}"/>
-                    <Button x:Name="btnInstall" Content="Instalar Agora" Click="btnInstall_Click" Width="120" Height="35" Margin="5,0,0,0"
+                    <Button x:Name="btnInstall" Content="Instalar agora" Click="btnInstall_Click" Width="128" Height="36" Margin="5,0,0,0"
                             Style="{StaticResource ModernButton}"/>
                 </StackPanel>
             </Grid>
