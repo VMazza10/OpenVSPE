@@ -53,7 +53,7 @@
             <GroupBox Grid.Column="2" Header="Source serial port" Padding="4">
                 <StackPanel Margin="8,4">
                     <ComboBox x:Name="cmbPortaCom" Padding="4" FontSize="13"/>
-                    <CheckBox x:Name="chkIsBalanca" Content="É uma Balança? (Modo Simples)" Margin="0,8,0,0" ToolTip="Desativa configurações de hardware agressivas. Marque se a porta der Erro 31 (Comum em balanças USB CH340)."/>
+                    <CheckBox x:Name="chkIsBalanca" Content="É uma Balança? (Modo Simples)" Margin="0,8,0,0" Checked="chkIsBalanca_Changed" Unchecked="chkIsBalanca_Changed" ToolTip="Desativa configurações de hardware agressivas. Marque se a porta der Erro 31 (Comum em balanças USB CH340)."/>
                     <Button Content="Settings..." x:Name="btnSettings" Margin="0,10,0,0" 
                             Padding="16,6" HorizontalAlignment="Right" Click="btnSettings_Click"/>
 

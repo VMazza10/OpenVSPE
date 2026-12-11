@@ -294,7 +294,7 @@ namespace OpenVSPE.Setup
         private void ConfigureFirewall()
         {
             ExecuteCommand("netsh", "advfirewall firewall delete rule name=\"OpenVSPE TCP\"");
-            ExecuteCommand("netsh", "advfirewall firewall add rule name=\"OpenVSPE TCP\" dir=in action=allow protocol=TCP localport=9100-9200");
+            ExecuteCommand("netsh", "advfirewall firewall add rule name=\"OpenVSPE TCP\" dir=in action=allow protocol=TCP localport=8899,9100-9200");
         }
 
         private void CreateShortcut()

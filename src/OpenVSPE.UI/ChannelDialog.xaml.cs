@@ -51,6 +51,8 @@ namespace OpenVSPE.UI
             else
             {
                 rbSerial.IsChecked = true;
+                // Marca a balança antes de preencher a porta, para manter a porta salva
+                chkIsBalanca.IsChecked = config.IsBalanca;
                 txtPortaTcp.Text = config.PortaTcp.ToString();
                 txtIpEscuta.Text = config.IpEscuta;
                 SelecionarCombo(cmbPortaCom, config.PortaCom ?? "");
@@ -60,7 +62,6 @@ namespace OpenVSPE.UI
                 _stopBits = config.StopBits;
                 _handshake = config.ControleFluxo;
                 _readTimeout = config.TimeoutLeitura;
-                chkIsBalanca.IsChecked = config.IsBalanca;
             }
         }
 
@@ -109,6 +110,21 @@ namespace OpenVSPE.UI
             var isSerial = rbSerial.IsChecked == true;
             painelSerial.Visibility = isSerial ? Visibility.Visible : Visibility.Collapsed;
             painelImpressora.Visibility = isSerial ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        // Porta padrão de impressora e de balança (NetPrint)
+        private const string PortaPadraoImpressora = "9100";
+        private const string PortaPadraoBalanca = "8899";
+
+        private void chkIsBalanca_Changed(object sender, RoutedEventArgs e)
+        {
+            if (txtPortaTcp == null) return;
+            var atual = txtPortaTcp.Text.Trim();
+            // Só troca entre os padrões; porta personalizada não é sobrescrita
+            if (chkIsBalanca.IsChecked == true && (atual == PortaPadraoImpressora || atual == ""))
+                txtPortaTcp.Text = PortaPadraoBalanca;
+            else if (chkIsBalanca.IsChecked != true && atual == PortaPadraoBalanca)
+                txtPortaTcp.Text = PortaPadraoImpressora;
         }
 
         private void btnUsarTodas_Click(object sender, RoutedEventArgs e)
