@@ -72,10 +72,46 @@ namespace OpenVSPE.UI
             _statusTimer.Start();
             _ = SincronizarTudoAsync();
 
-            // Inicia minimizado na bandeja
-            this.WindowState = WindowState.Minimized;
-            this.ShowInTaskbar = false;
-            this.Hide();
+            // Outra cópia aberta pelo atalho pede para esta aparecer.
+            EscutarPedidoParaMostrar();
+
+            if (Environment.GetCommandLineArgs().Contains(Vigia.ArgumentoMostrarTela))
+            {
+                // Instalador e atalho da área de trabalho: abre visível, para o cliente ver o programa.
+                Dispatcher.BeginInvoke(new Action(() => MostrarJanela(trazerParaFrente: true)),
+                    DispatcherPriority.ApplicationIdle);
+            }
+            else
+            {
+                // Início junto com o Windows: fica só na bandeja.
+                this.WindowState = WindowState.Minimized;
+                this.ShowInTaskbar = false;
+                this.Hide();
+            }
+        }
+
+        private void EscutarPedidoParaMostrar()
+        {
+            EventWaitHandle evento;
+            try
+            {
+                evento = new EventWaitHandle(false, EventResetMode.AutoReset, Vigia.EventoMostrarTela);
+            }
+            catch
+            {
+                return; // Sem o sinal, o atalho só mostra o aviso "já está em execução".
+            }
+
+            var escuta = new Thread(() =>
+            {
+                while (evento.WaitOne())
+                    Dispatcher.BeginInvoke(new Action(() => MostrarJanela(trazerParaFrente: true)));
+            })
+            {
+                IsBackground = true,
+                Name = "OpenVSPE pedido para mostrar"
+            };
+            escuta.Start();
         }
 
         private bool _isSyncing;
@@ -148,11 +184,20 @@ namespace OpenVSPE.UI
             _trayIcon.DoubleClick += (s, e) => MostrarJanela();
         }
 
-        private void MostrarJanela()
+        private void MostrarJanela(bool trazerParaFrente = false)
         {
             this.Show();
             this.WindowState = WindowState.Normal;
             this.ShowInTaskbar = true;
+
+            if (trazerParaFrente)
+            {
+                // O Windows às vezes deixa a janela atrás de outra; "Topmost" por um instante a traz para frente.
+                this.Topmost = true;
+                this.Activate();
+                this.Topmost = false;
+            }
+
             this.Activate();
         }
 
