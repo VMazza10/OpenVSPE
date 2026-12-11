@@ -52,7 +52,7 @@ Use este tipo quando a balança está numa porta COM, mas o sistema de vendas pr
 2. Preencha o Nome (por exemplo, Balança Filizola).
 3. Em Tipo, escolha Serial.
 4. Configure a Porta COM (por exemplo, `COM3`) e os parâmetros BaudRate, DataBits e StopBits conforme o manual da balança.
-5. Em Porta TCP, coloque a porta em que o sistema vai se conectar (por exemplo, `4001`).
+5. Em Porta TCP, coloque a porta em que o sistema vai se conectar. Ao marcar "É uma Balança?", a porta muda sozinha de 9100 para 8899 (a porta de balança do NetPrint). Se você já tiver digitado outra porta, ela é mantida.
 6. Salve.
 
 ### No dia a dia
