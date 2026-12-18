@@ -1,10 +1,9 @@
-using System.Windows.Controls;
 using System.Windows.Media;
 
 namespace OpenVSPE.UI
 {
     /// <summary>Barra de baixo da tela: estado do serviço, IP e assinatura.</summary>
-    public partial class BarraStatus : UserControl
+    public partial class BarraStatus : System.Windows.Controls.UserControl
     {
         public BarraStatus()
         {
