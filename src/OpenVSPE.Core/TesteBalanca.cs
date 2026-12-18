@@ -40,5 +40,20 @@ namespace OpenVSPE.Core
             return Regex.Split(recebido.ToString(), @"[^\x20-\x7E]+")
                 .Select(l => l.Trim()).Where(l => l.Length > 0).Distinct().TakeLast(3).ToList();
         }
+
+        /// <summary>
+        /// Traduz os códigos que a balança manda no lugar do peso (Toledo, Filizola e Urano):
+        /// NNNN = sem peso/negativo, IIII = peso instável, SSSS = acima do limite. Peso normal devolve null.
+        /// </summary>
+        public static (string Mensagem, string Dica)? Interpretar(IEnumerable<string> leitura)
+        {
+            foreach (var l in leitura.Reverse())
+            {
+                if (Regex.IsMatch(l, @"^N{3,}$")) return ("Balança sem peso.", "Coloque um produto no prato e clique em Testar de novo.");
+                if (Regex.IsMatch(l, @"^I{3,}$")) return ("Peso instável.", "Espere o peso parar no prato e clique em Testar de novo.");
+                if (Regex.IsMatch(l, @"^S{3,}$")) return ("Peso acima do limite da balança.", "Tire o excesso do prato e clique em Testar de novo.");
+            }
+            return null;
+        }
     }
 }

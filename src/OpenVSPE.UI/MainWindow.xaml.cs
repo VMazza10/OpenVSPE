@@ -579,6 +579,13 @@ namespace OpenVSPE.UI
                 }
 
                 AdicionarLog($"{titulo} {config.Nome}: {string.Join(" | ", leitura)}");
+                // A balança manda códigos (NNNN, IIII, SSSS) no lugar do peso: mostra o que querem dizer.
+                if (balanca && TesteBalanca.Interpretar(leitura) is { } codigo)
+                {
+                    AvisoWindow.Mostrar(this, TipoAviso.Atencao, titulo, codigo.Mensagem, texto: codigo.Dica, nota: $"Leitura: {string.Join(" | ", leitura)}");
+                    return;
+                }
+
                 string cabecalho = balanca ? $"Peso lido da balança {config.Nome}" : $"Dados recebidos da {config.PortaCom} no canal {config.Nome}";
                 AvisoWindow.Mostrar(this, TipoAviso.Sucesso, titulo, $"{cabecalho}:", leitura);
             }

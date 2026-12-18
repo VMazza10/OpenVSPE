@@ -44,4 +44,24 @@ public class TesteBalancaTests
         Assert.Empty(leitura);
         (await aceitar).Dispose();
     }
+
+    [Theory]
+    [InlineData("NNNNN", "Balança sem peso.")]
+    [InlineData("NNNN", "Balança sem peso.")]
+    [InlineData("IIIII", "Peso instável.")]
+    [InlineData("SSSSS", "Peso acima do limite da balança.")]
+    public void Interpretar_CodigoDaBalanca_DevolveMensagem(string codigo, string esperado)
+    {
+        var r = TesteBalanca.Interpretar(new[] { codigo });
+        Assert.NotNull(r);
+        Assert.Equal(esperado, r.Value.Mensagem);
+    }
+
+    [Theory]
+    [InlineData("00150")]
+    [InlineData("01.250")]
+    public void Interpretar_PesoNormal_DevolveNull(string peso)
+    {
+        Assert.Null(TesteBalanca.Interpretar(new[] { peso }));
+    }
 }

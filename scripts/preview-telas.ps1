@@ -36,6 +36,7 @@ function Aviso($nome, $tipo, $titulo, $msg, [string[]]$itens, $texto, $nota, $ip
 
 Aviso 'serial-sem-resposta' 'Atencao' 'Teste do canal serial' 'O aparelho na COM1 do canal TCP COM1 : 9100 não respondeu em 3 segundos.' @() 'Confira o cabo, a porta COM1 e a velocidade (9600) do canal.' ''
 Aviso 'balanca-ok' 'Sucesso' 'Teste da balança' 'Peso lido da balança TCP COM1 : 8899:' @('00150') '' ''
+Aviso 'balanca-sem-peso' 'Atencao' 'Teste da balança' 'Balança sem peso.' @() 'Coloque um produto no prato e clique em Testar de novo.' 'Leitura: NNNNN'
 Aviso 'canal-parado' 'Erro' 'Teste da balança' 'Não consegui ligar no canal TCP COM1 : 8899 (porta TCP 8899).' @() 'Veja se o canal está iniciado, com o ícone verde.' 'Nenhuma conexão pôde ser feita porque a máquina de destino as recusou ativamente.'
 Aviso 'impressora-ok' 'Sucesso' 'Teste de impressão' 'Teste enviado para a impressora:' @('EPSON TM-T20') 'Verifique se o papel saiu impresso.' ''
 Aviso 'canal-cadastrado' 'Sucesso' 'Canal cadastrado' 'Canal cadastrado com sucesso:' @('TCP USB : 9100') '' ''
