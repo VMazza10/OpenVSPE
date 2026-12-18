@@ -22,6 +22,14 @@ namespace OpenVSPE.Core
         /// </summary>
         public const string ArgumentoMostrarTela = "--mostrar";
 
+        /// <summary>
+        /// Usado pelo botão "Reiniciar motor": o motor novo espera o antigo fechar
+        /// (até <see cref="EsperaReinicioMotorSegundos"/> s) em vez de sair na hora.
+        /// </summary>
+        public const string ArgumentoReinicioMotor = "--reinicio";
+
+        public const int EsperaReinicioMotorSegundos = 30;
+
         /// <summary>Sinal para a tela já aberta aparecer (quando alguém abre o atalho de novo).</summary>
         public const string EventoMostrarTela = "OpenVSPE_MostrarTela_Evento";
 
@@ -56,18 +64,38 @@ namespace OpenVSPE.Core
             return motores.Length > 0;
         }
 
-        public static bool AbrirMotor(string pastaUi)
+        public static bool AbrirMotor(string pastaUi, bool reinicio = false)
         {
             var exe = Path.Combine(pastaUi, "..", "service", ProcessoMotor + ".exe");
             if (!File.Exists(exe))
                 return false;
 
-            return Iniciar(new ProcessStartInfo(exe)
+            var info = new ProcessStartInfo(exe)
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 WindowStyle = ProcessWindowStyle.Hidden
-            });
+            };
+            if (reinicio)
+                info.ArgumentList.Add(ArgumentoReinicioMotor);
+
+            return Iniciar(info);
+        }
+
+        /// <summary>
+        /// Espera a vaga do motor (mutex) ficar livre. Um motor antigo encerrado à força
+        /// deixa o mutex abandonado: isso também conta como livre.
+        /// </summary>
+        public static bool EsperarVagaMotor(Mutex mutex, TimeSpan prazo)
+        {
+            try
+            {
+                return mutex.WaitOne(prazo);
+            }
+            catch (AbandonedMutexException)
+            {
+                return true;
+            }
         }
 
         public static bool AbrirTela(string pastaMotor)

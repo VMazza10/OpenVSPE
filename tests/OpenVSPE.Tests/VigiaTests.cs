@@ -51,6 +51,60 @@ public class VigiaTests : IDisposable
         Assert.Null(Vigia.AcharExeTela(Path.Combine(_pasta.FullName, "inexistente")));
     }
 
+    [Fact]
+    public void EsperarVagaMotor_MutexAbandonado_ContaComoLivre()
+    {
+        using var mutex = new Mutex(false, null);
+        // Simula o motor antigo encerrado à força: a thread pega o mutex e termina sem soltar.
+        var antigo = new Thread(() => mutex.WaitOne());
+        antigo.Start();
+        antigo.Join();
+
+        Assert.True(Vigia.EsperarVagaMotor(mutex, TimeSpan.FromSeconds(2)));
+        mutex.ReleaseMutex();
+    }
+
+    [Fact]
+    public void EsperarVagaMotor_AntigoSoltaDentroDoPrazo_True()
+    {
+        using var mutex = new Mutex(false, null);
+        using var pegou = new ManualResetEventSlim();
+        var antigo = new Thread(() =>
+        {
+            mutex.WaitOne();
+            pegou.Set();
+            Thread.Sleep(300);
+            mutex.ReleaseMutex();
+        });
+        antigo.Start();
+        pegou.Wait();
+
+        Assert.True(Vigia.EsperarVagaMotor(mutex, TimeSpan.FromSeconds(5)));
+        mutex.ReleaseMutex();
+        antigo.Join();
+    }
+
+    [Fact]
+    public void EsperarVagaMotor_AntigoNaoSolta_False()
+    {
+        using var mutex = new Mutex(false, null);
+        using var pegou = new ManualResetEventSlim();
+        using var soltar = new ManualResetEventSlim();
+        var antigo = new Thread(() =>
+        {
+            mutex.WaitOne();
+            pegou.Set();
+            soltar.Wait();
+            mutex.ReleaseMutex();
+        });
+        antigo.Start();
+        pegou.Wait();
+
+        Assert.False(Vigia.EsperarVagaMotor(mutex, TimeSpan.FromMilliseconds(200)));
+        soltar.Set();
+        antigo.Join();
+    }
+
     private string CriarArquivo(string nome)
     {
         var caminho = Path.Combine(_pasta.FullName, nome);

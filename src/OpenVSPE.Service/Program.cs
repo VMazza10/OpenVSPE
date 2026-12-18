@@ -8,11 +8,16 @@ using OpenVSPE.Service;
 // Pode rodar como serviço (via SCM) ou como console (para debug).
 
 // Um segundo motor encerra sem exibir aviso.
+// No "Reiniciar motor" (--reinicio), espera o antigo terminar de fechar antes de desistir.
+bool reinicio = args.Contains(Vigia.ArgumentoReinicioMotor);
 using var mutexMotor = new Mutex(true, Vigia.MutexMotor, out bool motorNovo);
-if (!motorNovo)
+if (!motorNovo
+    && !(reinicio && Vigia.EsperarVagaMotor(mutexMotor, TimeSpan.FromSeconds(Vigia.EsperaReinicioMotorSegundos))))
+{
     return;
+}
 
-var builder = Host.CreateApplicationBuilder(args);
+var builder = Host.CreateApplicationBuilder(args.Where(arg => arg != Vigia.ArgumentoReinicioMotor).ToArray());
 
 // Configura como Windows Service
 builder.Services.AddWindowsService(options =>
