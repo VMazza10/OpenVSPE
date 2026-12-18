@@ -63,3 +63,53 @@ foreach ($estado in @(@('barra-ativo', $true), @('barra-inativo', $false))) {
     $b.MostrarIp('192.168.3.100')
     Salvar $b $estado[0] 800
 }
+
+# Janelas de formulário (tema escuro). Desenha só o conteúdo dentro da moldura do tema,
+# sem abrir a janela: copia os recursos da janela para um ContentControl com o mesmo molde.
+$core = [System.Reflection.Assembly]::LoadFrom((Join-Path (Resolve-Path $Ui) 'OpenVSPE.Core.dll'))
+function Janela($nome, $w, [double]$largura) {
+    $tema = $w.Resources.MergedDictionaries[0]
+    $c = $w.Content; $w.Content = $null
+    $cc = [System.Windows.Controls.ContentControl]::new()
+    $cc.Resources = $w.Resources
+    $cc.Template = $tema['MolduraJanela']
+    $cc.Tag = $w.Title
+    $cc.Foreground = $tema['CorTexto']
+    $cc.FontFamily = 'Segoe UI'; $cc.FontSize = 13
+    $cc.UseLayoutRounding = $true
+    $cc.Content = $c
+    $fundo = [System.Windows.Controls.Border]::new(); $fundo.Background = [System.Windows.Media.Brushes]::White; $fundo.Child = $cc
+    Salvar $fundo $nome $largura
+}
+function Tentar($nome, [scriptblock]$bloco) {
+    try { & $bloco } catch { Write-Host "FALHOU $nome $($_.Exception.ToString())" }
+}
+
+Tentar 'senha' { Janela 'form-senha' ([Activator]::CreateInstance($asm.GetType('OpenVSPE.UI.SenhaDialog'))) 384 }
+Tentar 'canal-serial' {
+    $w = [Activator]::CreateInstance($asm.GetType('OpenVSPE.UI.ChannelDialog'), @($null))
+    Janela 'form-canal-serial' $w 584
+}
+Tentar 'canal-impressora' {
+    $w = [Activator]::CreateInstance($asm.GetType('OpenVSPE.UI.ChannelDialog'), @($null))
+    $w.FindName('rbPrinter').IsChecked = $true
+    Janela 'form-canal-impressora' $w 584
+}
+Tentar 'serial' { Janela 'form-serial' ([Activator]::CreateInstance($asm.GetType('OpenVSPE.UI.SerialSettingsDialog'))) 444 }
+Tentar 'configuracoes' {
+    $cfg = [Activator]::CreateInstance($core.GetType('OpenVSPE.Core.Models.AppConfig'))
+    $cfg.IpConhecido = '192.168.3.100'
+    $pasta = Join-Path ([System.IO.Path]::GetTempPath()) 'openvspe-preview'
+    $mgr = [Activator]::CreateInstance($core.GetType('OpenVSPE.Core.Configuration.ConfigManager'), [object[]]@([string]$pasta))
+    $w = [Activator]::CreateInstance($asm.GetType('OpenVSPE.UI.ConfiguracoesDialog'), @($cfg, $mgr))
+    $w.FindName('chkReabrirSozinho').IsChecked = $true
+    $w.FindName('chkAlertarImpressora').IsChecked = $true
+    Janela 'form-configuracoes' $w 544
+}
+Tentar 'alerta-ip' { Janela 'form-alerta-ip' ([Activator]::CreateInstance($asm.GetType('OpenVSPE.UI.AlertaIpWindow'), @('192.168.3.100', '192.168.3.150'))) 504 }
+Tentar 'alerta-impressora' {
+    $w = [Activator]::CreateInstance($asm.GetType('OpenVSPE.UI.AlertaImpressoraWindow'))
+    $p = [Enum]::Parse($core.GetType('OpenVSPE.Core.Impressora.ProblemaImpressora'), 'SemPapel')
+    $w.Mostrar('PRN EPSON : 9100', $p, 'EPSON TM-T20')
+    Janela 'form-alerta-impressora' $w 504
+}
