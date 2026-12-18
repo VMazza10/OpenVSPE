@@ -7,6 +7,7 @@ using System.Windows;
 using OpenVSPE.Core;
 using OpenVSPE.Core.Configuration;
 using OpenVSPE.Core.Models;
+using OpenVSPE.UI.Services;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
 
@@ -154,24 +155,27 @@ namespace OpenVSPE.UI
             btnReiniciarMotor.Content = "Reiniciando…";
             try
             {
-                await EncerrarMotoresAsync();
+                // O motor travado em uma porta USB/COM pode demorar a fechar: não desiste aqui.
+                bool antigoFechou = await EncerrarMotoresAsync(TimeSpan.FromSeconds(15));
 
-                if (!_config.ReabrirSozinho
-                    && !Vigia.MotorAberto()
-                    && !Vigia.AbrirMotor(AppDomain.CurrentDomain.BaseDirectory))
-                {
+                // O motor novo espera o antigo soltar a vaga (mutex) em vez de fechar na hora.
+                if (!Vigia.AbrirMotor(AppDomain.CurrentDomain.BaseDirectory, reinicio: true))
                     throw new InvalidOperationException("Não foi possível abrir o motor do OpenVSPE.");
+
+                if (await EsperarMotorResponderAsync(TimeSpan.FromSeconds(Vigia.EsperaReinicioMotorSegundos + 10)))
+                {
+                    AvisoWindow.Mostrar(this, TipoAviso.Sucesso, "Configurações", "Motor reiniciado.");
                 }
-
-                using var prazo = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                while (!Vigia.MotorAberto())
-                    await Task.Delay(100, prazo.Token);
-
-                AvisoWindow.Mostrar(this, TipoAviso.Sucesso, "Configurações", "Motor reiniciado.");
-            }
-            catch (OperationCanceledException)
-            {
-                MostrarErro("O tempo para reiniciar o motor se esgotou.");
+                else if (!antigoFechou)
+                {
+                    MostrarErro("O motor antigo não fechou.",
+                        "Tire o cabo USB da impressora, espere 5 segundos, coloque de novo " +
+                        "e clique em Reiniciar motor. Se não resolver, chame o suporte.");
+                }
+                else
+                {
+                    MostrarErro("O motor não respondeu depois de reiniciar.", "Chame o suporte.");
+                }
             }
             catch (Exception ex)
             {
@@ -185,7 +189,8 @@ namespace OpenVSPE.UI
             }
         }
 
-        private static async Task EncerrarMotoresAsync()
+        /// <summary>Encerra os motores abertos. Retorna false se algum não fechou dentro do prazo.</summary>
+        private static async Task<bool> EncerrarMotoresAsync(TimeSpan prazoFechar)
         {
             var motores = Process.GetProcessesByName(Vigia.ProcessoMotor);
             try
@@ -202,14 +207,35 @@ namespace OpenVSPE.UI
                     }
                 }
 
-                using var prazo = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                await Task.WhenAll(motores.Select(motor => motor.WaitForExitAsync(prazo.Token)));
+                using var prazo = new CancellationTokenSource(prazoFechar);
+                try
+                {
+                    await Task.WhenAll(motores.Select(motor => motor.WaitForExitAsync(prazo.Token)));
+                    return true;
+                }
+                catch (OperationCanceledException)
+                {
+                    return false;
+                }
             }
             finally
             {
                 foreach (var motor in motores)
                     motor.Dispose();
             }
+        }
+
+        /// <summary>Espera o motor responder pelo canal de controle (o mesmo da pílula "Serviço ativo").</summary>
+        private static async Task<bool> EsperarMotorResponderAsync(TimeSpan prazo)
+        {
+            var relogio = Stopwatch.StartNew();
+            while (relogio.Elapsed < prazo)
+            {
+                if (await PipeClient.ServicoDisponivelAsync())
+                    return true;
+                await Task.Delay(500);
+            }
+            return false;
         }
 
         protected override void OnClosing(CancelEventArgs e)
