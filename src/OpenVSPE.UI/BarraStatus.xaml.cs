@@ -28,6 +28,14 @@ namespace OpenVSPE.UI
 
         public void MostrarIp(string ip) => txtIpLocal.Text = ip;
 
+        /// <summary>IP mostrado na barra agora (ex.: "192.168.3.100").</summary>
+        public string Ip => txtIpLocal.Text;
+
+        /// <summary>Disparado quando o usuário clica no IP.</summary>
+        public event EventHandler? IpClicado;
+
+        private void Ip_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => IpClicado?.Invoke(this, EventArgs.Empty);
+
         private static SolidColorBrush Cor(string hex) => (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
     }
 }

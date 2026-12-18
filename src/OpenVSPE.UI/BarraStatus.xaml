@@ -22,8 +22,10 @@
             </Border>
 
             <!-- IP deste computador, separado do estado por um traço fino -->
+            <!-- Clicar no IP copia o número (ex.: 192.168.3.100) para colar no portal -->
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"
-                        ToolTip="IP deste computador na rede">
+                        Background="Transparent" Cursor="Hand" MouseLeftButtonUp="Ip_Click"
+                        ToolTip="IP deste computador na rede. Clique para copiar.">
                 <Rectangle Width="1" Height="14" Fill="#DDDDDD" Margin="0,0,12,0" VerticalAlignment="Center"/>
                 <TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#00ADB5"
                            VerticalAlignment="Center" Margin="0,0,6,0"/>
