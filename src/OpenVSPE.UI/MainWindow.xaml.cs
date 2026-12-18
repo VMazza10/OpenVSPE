@@ -414,7 +414,8 @@ namespace OpenVSPE.UI
 
             if (string.IsNullOrEmpty(config.NomeImpressora))
             {
-                System.Windows.MessageBox.Show("O nome da impressora nao esta configurado neste canal.", "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+                AvisoWindow.Mostrar(this, TipoAviso.Erro, "Teste de impressão", "O nome da impressora não está configurado neste canal.",
+                    texto: "Clique em Editar e escolha a impressora.");
                 return;
             }
 
@@ -441,14 +442,17 @@ namespace OpenVSPE.UI
                     if (sucesso)
                     {
                         AdicionarLog($"Teste enviado com sucesso para {config.NomeImpressora}.");
-                        System.Windows.MessageBox.Show($"Teste de impressao enviado com sucesso para a impressora:\n{config.NomeImpressora}\n\nVerifique se o papel foi impresso.", "Sucesso", MessageBoxButton.OK, MessageBoxImage.Information);
+                        AvisoWindow.Mostrar(this, TipoAviso.Sucesso, "Teste de impressão", "Teste enviado para a impressora:",
+                            new[] { config.NomeImpressora }, "Verifique se o papel saiu impresso.");
                     }
                 }
             }
             catch (Exception ex)
             {
                 AdicionarLog($"Erro no teste de impressao: {ex.Message}");
-                System.Windows.MessageBox.Show($"Erro ao enviar teste de impressao:\n\n{ex.Message}\n\nVerifique se o nome da impressora esta EXATAMENTE igual ao Painel de Controle.", "Erro de Impressao", MessageBoxButton.OK, MessageBoxImage.Error);
+                AvisoWindow.Mostrar(this, TipoAviso.Erro, "Teste de impressão", "Não consegui enviar o teste para a impressora.",
+                    texto: "Verifique se o nome da impressora está exatamente igual ao do Painel de Controle. Se não resolver, tire o cabo USB, espere 5 segundos e coloque de novo.",
+                    nota: ex.Message);
             }
         }
 
@@ -466,21 +470,20 @@ namespace OpenVSPE.UI
                 if (leitura.Count == 0)
                 {
                     AdicionarLog($"{titulo} {config.Nome}: sem resposta.");
-                    MessageBox.Show($"{aparelho} do canal {config.Nome} não respondeu em 3 segundos.\n\nConfira o cabo, a porta {config.PortaCom} e a velocidade ({config.BaudRate}) do canal.",
-                        titulo, MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AvisoWindow.Mostrar(this, TipoAviso.Atencao, titulo, $"{aparelho} do canal {config.Nome} não respondeu em 3 segundos.",
+                        texto: $"Confira o cabo, a porta {config.PortaCom} e a velocidade ({config.BaudRate}) do canal.");
                     return;
                 }
 
                 AdicionarLog($"{titulo} {config.Nome}: {string.Join(" | ", leitura)}");
                 string cabecalho = balanca ? $"Peso lido da balança {config.Nome}" : $"Dados recebidos da {config.PortaCom} no canal {config.Nome}";
-                MessageBox.Show($"{cabecalho}:\n\n{string.Join("\n", leitura)}",
-                    titulo, MessageBoxButton.OK, MessageBoxImage.Information);
+                AvisoWindow.Mostrar(this, TipoAviso.Sucesso, titulo, $"{cabecalho}:", leitura);
             }
             catch (Exception ex)
             {
                 AdicionarLog($"Erro no {titulo.ToLower()}: {ex.Message}");
-                MessageBox.Show($"Não consegui ligar no canal {config.Nome} (porta TCP {config.PortaTcp}).\n\nVeja se o canal está iniciado, com o ícone verde.\n\n{ex.Message}",
-                    titulo, MessageBoxButton.OK, MessageBoxImage.Error);
+                AvisoWindow.Mostrar(this, TipoAviso.Erro, titulo, $"Não consegui ligar no canal {config.Nome} (porta TCP {config.PortaTcp}).",
+                    texto: "Veja se o canal está iniciado, com o ícone verde.", nota: ex.Message);
             }
             finally
             {
