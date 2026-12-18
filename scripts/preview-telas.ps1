@@ -20,6 +20,9 @@ function Salvar([System.Windows.FrameworkElement]$el, [string]$nome, [double]$la
     $png.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($bmp))
     $f = [System.IO.File]::Create((Join-Path $Saida "$nome.png")); $png.Save($f); $f.Close()
     Write-Host "OK $nome"
+    # Também no log, em base64, para quem não consegue baixar o artefato
+    $b64 = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes((Join-Path $Saida "$nome.png")))
+    for ($k = 0; $k -lt $b64.Length; $k += 4000) { Write-Host "PNG64 $nome $($b64.Substring($k, [Math]::Min(4000, $b64.Length - $k)))" }
 }
 
 function Aviso($nome, $tipo, $titulo, $msg, [string[]]$itens, $texto, $nota) {
