@@ -129,10 +129,13 @@ namespace OpenVSPE.Setup
             try
             {
                 var vspAntigo = VspAntigo(remover: false);
-                bool removerVspAntigo = vspAntigo.Count > 0 && MessageBox.Show(
-                    "Este computador tem o VSP antigo:\n\n" + string.Join("\n", vspAntigo.Select(v => "• " + v)) +
-                    "\n\nEle disputa a balança e a impressora com o OpenVSPE. Desinstalar o VSP antigo e tirar ele da inicialização do Windows?\n\nOs canais salvos dele ficam guardados.",
-                    "VSP antigo encontrado", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+                bool removerVspAntigo = vspAntigo.Count > 0 && PerguntaWindow.Perguntar(this,
+                    "VSPE antigo encontrado",
+                    "Este computador tem o VSPE antigo:",
+                    vspAntigo,
+                    "Ele disputa a balança e a impressora com o OpenVSPE. Desinstalar o VSPE antigo e tirar ele da inicialização do Windows?",
+                    "Os canais salvos dele ficam guardados.",
+                    textoSim: "Sim, remover");
 
                 bool atualizando = btnUninstall.Visibility == Visibility.Visible;
                 lblStatus.Text = atualizando ? "Atualizando o OpenVSPE..." : "Instalando o OpenVSPE...";
@@ -167,7 +170,7 @@ namespace OpenVSPE.Setup
 
             if (removerVspAntigo)
             {
-                UpdateUI("Removendo o VSP antigo...", 15);
+                UpdateUI("Removendo o VSPE antigo...", 15);
                 VspAntigo(remover: true);
             }
 
@@ -334,12 +337,12 @@ namespace OpenVSPE.Setup
             Thread.Sleep(1000);
         }
 
-        // VSP antigo: o VspeXMenu (versão anterior deste programa) e o Virtual Serial Ports Emulator da Eterlogic.
+        // VSPE antigo: o VspeXMenu (versão anterior deste programa) e o Virtual Serial Ports Emulator da Eterlogic.
         // Eles abrem com o Windows e prendem as mesmas portas COM e TCP do OpenVSPE.
         private static bool EhVspAntigo(string? texto) =>
             texto != null && new[] { "VspeXMenu", "VSPEmulator", ".vspe" }.Any(m => texto.Contains(m, StringComparison.OrdinalIgnoreCase));
 
-        // Devolve o que achou do VSP antigo; com remover = true também desinstala e tira da inicialização do Windows.
+        // Devolve o que achou do VSPE antigo; com remover = true também desinstala e tira da inicialização do Windows.
         // Os canais do VspeXMenu (em ProgramData) ficam.
         private List<string> VspAntigo(bool remover)
         {

@@ -20,7 +20,7 @@ A instalação é quase toda automática:
 
 1. Baixe o `.zip` da Release, extraia e copie a pasta inteira para o computador onde a impressora ou a balança está ligada no cabo. O instalador (`OpenVSPE_V*.exe`) precisa das pastas `ui` e `service` ao lado dele.
 2. Dê dois cliques no instalador e confirme a permissão de administrador.
-3. Clique em "Instalar". O instalador baixa o .NET se precisar, configura o firewall, instala o serviço e cria o atalho que abre o programa junto com o Windows. Se achar o VSP antigo (o VspeXMenu ou o Virtual Serial Ports Emulator da Eterlogic), ele pergunta antes se pode desinstalar e tirar da inicialização do Windows. Responda **Sim**, porque os dois disputam a balança e a impressora com o OpenVSPE. Os canais salvos do VspeXMenu ficam guardados em `C:\ProgramData\VspeXMenu`.
+3. Clique em "Instalar". O instalador baixa o .NET se precisar, configura o firewall, instala o serviço e cria o atalho que abre o programa junto com o Windows. Se achar o VSPE antigo (o VspeXMenu ou o Virtual Serial Ports Emulator da Eterlogic), ele pergunta antes se pode desinstalar e tirar da inicialização do Windows. Responda **Sim**, porque os dois disputam a balança e a impressora com o OpenVSPE. Os canais salvos do VspeXMenu ficam guardados em `C:\ProgramData\VspeXMenu`.
 4. No final, clique em "Concluir". O aplicativo abre na hora.
 
 Depois disso, sempre que o computador ligar, o ícone do OpenVSPE fica na bandeja do sistema, perto do relógio.
