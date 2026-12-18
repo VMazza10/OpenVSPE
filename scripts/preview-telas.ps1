@@ -25,8 +25,10 @@ function Salvar([System.Windows.FrameworkElement]$el, [string]$nome, [double]$la
     for ($k = 0; $k -lt $b64.Length; $k += 4000) { Write-Host "PNG64 $nome $($b64.Substring($k, [Math]::Min(4000, $b64.Length - $k)))" }
 }
 
-function Aviso($nome, $tipo, $titulo, $msg, [string[]]$itens, $texto, $nota) {
+function Aviso($nome, $tipo, $titulo, $msg, [string[]]$itens, $texto, $nota, $ip = $null, $confirmar = $null) {
     $w = [Activator]::CreateInstance($tipoJanela, @([Enum]::Parse($tipoAviso, $tipo), $titulo, $msg, $itens, $texto, $nota))
+    if ($ip) { $w.MostrarIpCopiado($ip) }
+    if ($confirmar) { $w.ComoConfirmacao($confirmar, $tipo -eq 'Remover') }
     $c = $w.Content; $w.Content = $null
     $fundo = [System.Windows.Controls.Border]::new(); $fundo.Background = [System.Windows.Media.Brushes]::White; $fundo.Child = $c
     Salvar $fundo $nome 480
@@ -37,7 +39,14 @@ Aviso 'balanca-ok' 'Sucesso' 'Teste da balança' 'Peso lido da balança TCP COM1
 Aviso 'canal-parado' 'Erro' 'Teste da balança' 'Não consegui ligar no canal TCP COM1 : 8899 (porta TCP 8899).' @() 'Veja se o canal está iniciado, com o ícone verde.' 'Nenhuma conexão pôde ser feita porque a máquina de destino as recusou ativamente.'
 Aviso 'impressora-ok' 'Sucesso' 'Teste de impressão' 'Teste enviado para a impressora:' @('EPSON TM-T20') 'Verifique se o papel saiu impresso.' ''
 Aviso 'canal-cadastrado' 'Sucesso' 'Canal cadastrado' 'Canal cadastrado com sucesso:' @('TCP USB : 9100') '' ''
-Aviso 'canal-alterado' 'Sucesso' 'Canal alterado' 'Alterações salvas com sucesso:' @('TCP COM1 : 8899') '' ''
+Aviso 'canal-alterado' 'Sucesso' 'Canal alterado' 'Alterações salvas com sucesso:' @('TCP COM1 : 8899') '' '' '192.168.3.100'
+Aviso 'canal-cadastrado-ip' 'Sucesso' 'Canal cadastrado' 'Canal cadastrado com sucesso:' @('PRN SCREEN : 9100') '' '' '192.168.3.100'
+Aviso 'remover-canal' 'Remover' 'Remover canal' 'Deseja remover este canal?' @('PRN SCREEN : 9100') 'Esta ação não pode ser desfeita.' '' $null 'Remover'
+Aviso 'importar-canais' 'Atencao' 'Importar canais' 'Trocar os 2 canais atuais pelos 3 do arquivo?' @() 'Os canais atuais serão substituídos.' '' $null 'Importar'
+Aviso 'reparo-confirmar' 'Atencao' 'Reparar balança' 'Fazer o reparo forçado na porta:' @('COM1') 'O dispositivo será removido do Windows e instalado de novo automaticamente.' '' $null 'Reparar'
+Aviso 'motor-tempo' 'Erro' 'Configurações' 'O tempo para reiniciar o motor se esgotou.' @() '' ''
+Aviso 'ja-aberto' 'Info' 'OpenVSPE' 'O OpenVSPE já está em execução.' @() '' ''
+Aviso 'ip-invalido' 'Atencao' 'Canal' 'Interface IP inválida:' @('192.168.3') 'Use 0.0.0.0 para escutar em todas as interfaces (recomendado), 127.0.0.1/localhost para aceitar só conexões deste PC, ou um IP deste PC.' ''
 
 # Ícone novo do botão Testar, como fica na barra
 $p = [System.Windows.Controls.StackPanel]::new(); $p.Orientation = 'Horizontal'; $p.Background = [System.Windows.Media.Brushes]::WhiteSmoke

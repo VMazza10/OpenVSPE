@@ -10,7 +10,6 @@ using OpenVSPE.Core.Models;
 using OpenVSPE.Core.Networking;
 using OpenVSPE.UI.Services;
 using Path = System.IO.Path;
-using MessageBox = System.Windows.MessageBox;
 
 using System.Collections.ObjectModel;
 using System.Text.Json;
@@ -206,9 +205,9 @@ namespace OpenVSPE.UI
         {
             if (_config.ReabrirSozinho)
             {
-                MessageBox.Show(
-                    "O OpenVSPE está protegido contra fechamento. Para fechar, desligue 'Reabrir sozinho se fechar' em Configurações.",
-                    "Aviso", MessageBoxButton.OK, MessageBoxImage.Information);
+                AvisoWindow.Mostrar(this, TipoAviso.Info, "Fechar o OpenVSPE",
+                    "O OpenVSPE está protegido contra fechamento.",
+                    texto: "Para fechar, desligue “Reabrir sozinho se fechar” em Configurações.");
                 return;
             }
 
@@ -233,8 +232,7 @@ namespace OpenVSPE.UI
 
                     if (!SenhaTecnico.Conferir(acesso.Senha, _config.SenhaTecnico))
                     {
-                        MessageBox.Show(this, "Senha incorreta.", "Configurações",
-                            MessageBoxButton.OK, MessageBoxImage.Warning);
+                        AvisoWindow.Mostrar(this, TipoAviso.Erro, "Configurações", "Senha incorreta.");
                         return;
                     }
                 }
@@ -359,8 +357,8 @@ namespace OpenVSPE.UI
                 AtualizarLista();
                 AdicionarLog($"Canal criado: {dlg.Resultado.Nome}");
                 NotificarServico("reload");
-                CopiarIp();
-                AvisarCanalSalvo(dlg.Resultado.Nome, novo: true);
+                var ipCopiado = CopiarIp();
+                AvisarCanalSalvo(dlg.Resultado.Nome, novo: true, ipCopiado);
             }
         }
 
@@ -381,22 +379,22 @@ namespace OpenVSPE.UI
                 AtualizarLista();
                 AdicionarLog($"Canal editado: {dlg.Resultado.Nome}");
                 NotificarServico("reload");
-                CopiarIp();
-                AvisarCanalSalvo(dlg.Resultado.Nome, novo: false);
+                var ipCopiado = CopiarIp();
+                AvisarCanalSalvo(dlg.Resultado.Nome, novo: false, ipCopiado);
             }
         }
 
         // ===== COPIAR IP =====
 
         // Copia o IP da barra (só o número, ex.: 192.168.3.100) para colar no portal.
-        // Sem aviso na tela: só registra no log.
-        private void CopiarIp()
+        // Registra no log e devolve o IP copiado (null se não copiou), para o aviso de canal salvo mostrar.
+        private string? CopiarIp()
         {
             var ip = barraStatus.Ip.Trim();
             if (!IpLocal.PodeCopiar(ip))
             {
                 AdicionarLog("IP ainda não identificado. Nada foi copiado.");
-                return;
+                return null;
             }
 
             // Outro programa pode estar usando a área de transferência; tenta algumas vezes.
@@ -406,7 +404,7 @@ namespace OpenVSPE.UI
                 {
                     System.Windows.Clipboard.SetDataObject(ip, true);
                     AdicionarLog($"IP {ip} copiado.");
-                    return;
+                    return ip;
                 }
                 catch (System.Runtime.InteropServices.COMException) when (tentativa < 5)
                 {
@@ -415,19 +413,20 @@ namespace OpenVSPE.UI
                 catch (Exception ex)
                 {
                     AdicionarLog($"Não foi possível copiar o IP: {ex.Message}");
-                    return;
+                    return null;
                 }
             }
+            return null;
         }
 
         // O OK do cadastro já grava o canal. Muita gente clicava em OK e depois em Salvar
         // achando que precisava; o aviso mostra que já foi salvo.
-        private void AvisarCanalSalvo(string nome, bool novo)
+        private void AvisarCanalSalvo(string nome, bool novo, string? ipCopiado)
         {
             AvisoWindow.Mostrar(this, TipoAviso.Sucesso,
                 novo ? "Canal cadastrado" : "Canal alterado",
                 novo ? "Canal cadastrado com sucesso:" : "Alterações salvas com sucesso:",
-                new[] { nome });
+                new[] { nome }, ipCopiado: ipCopiado);
         }
 
         private void btnRemover_Click(object sender, RoutedEventArgs e)
@@ -437,8 +436,8 @@ namespace OpenVSPE.UI
             var config = _config.Canais.FirstOrDefault(c => c.Id == item.Id);
             if (config == null) return;
 
-            if (System.Windows.MessageBox.Show($"Remover canal '{config.Nome}'?", "Confirmar",
-                MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            if (AvisoWindow.Confirmar(this, "Remover canal", "Deseja remover este canal?",
+                new[] { config.Nome }, "Esta ação não pode ser desfeita.", "Remover"))
             {
                 _config.Canais.Remove(config);
                 _configManager.Salvar(_config);
@@ -544,19 +543,20 @@ namespace OpenVSPE.UI
         {
             if (lstCanais.SelectedItem is not CanalItem item)
             {
-                System.Windows.MessageBox.Show("Selecione um canal de balança para reparar.", "Atenção", MessageBoxButton.OK, MessageBoxImage.Information);
+                AvisoWindow.Mostrar(this, TipoAviso.Atencao, "Reparar balança", "Selecione um canal de balança para reparar.");
                 return;
             }
 
             var config = _config.Canais.FirstOrDefault(c => c.Id == item.Id);
             if (config == null || config.Tipo != ChannelType.Serial)
             {
-                System.Windows.MessageBox.Show("Esta função está disponível apenas para canais de Balança (Serial).", "Atenção", MessageBoxButton.OK, MessageBoxImage.Information);
+                AvisoWindow.Mostrar(this, TipoAviso.Atencao, "Reparar balança", "Esta função é só para canais de balança (Serial).");
                 return;
             }
 
-            if (System.Windows.MessageBox.Show($"Deseja realizar o REPARO FORÇADO na porta {config.PortaCom}?\n\nIsso irá remover o dispositivo do Windows e forçar uma nova instalação automática.", "Confirmar Reparo Pesado",
-                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            if (!AvisoWindow.Confirmar(this, "Reparar balança", "Fazer o reparo forçado na porta:",
+                new[] { config.PortaCom }, "O dispositivo será removido do Windows e instalado de novo automaticamente.",
+                "Reparar", TipoAviso.Atencao)) return;
 
             Cursor = System.Windows.Input.Cursors.Wait;
             try
@@ -591,13 +591,14 @@ namespace OpenVSPE.UI
                 {
                     await proc.WaitForExitAsync();
                     AdicionarLog($"[REPARO] Processo de reparo finalizado.");
-                    System.Windows.MessageBox.Show($"O procedimento de reparo foi enviado.\n\nVerifique se a janela do PowerShell abriu e se a balança voltou a funcionar.", "Informação", MessageBoxButton.OK, MessageBoxImage.Information);
+                    AvisoWindow.Mostrar(this, TipoAviso.Sucesso, "Reparar balança", "O reparo foi enviado.",
+                        texto: "Verifique se a janela do PowerShell abriu e se a balança voltou a funcionar.");
                 }
             }
             catch (Exception ex)
             {
                 AdicionarLog($"[ERRO REPARO] {ex.Message}");
-                System.Windows.MessageBox.Show($"Falha no reparo pesado: {ex.Message}", "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+                AvisoWindow.Mostrar(this, TipoAviso.Erro, "Reparar balança", "Não foi possível fazer o reparo.", nota: ex.Message);
             }
             finally
             {
@@ -615,7 +616,7 @@ namespace OpenVSPE.UI
             }
             catch (Exception ex)
             {
-                System.Windows.MessageBox.Show($"Erro ao abrir pasta de logs: {ex.Message}", "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+                AvisoWindow.Mostrar(this, TipoAviso.Erro, "Logs", "Não foi possível abrir a pasta de logs.", nota: ex.Message);
             }
         }
 
