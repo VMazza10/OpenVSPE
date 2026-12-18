@@ -408,7 +408,7 @@ namespace OpenVSPE.UI
 
             if (config.Tipo == ChannelType.Serial)
             {
-                await TestarBalancaAsync(config);
+                await TestarCanalSerialAsync(config);
                 return;
             }
 
@@ -452,29 +452,35 @@ namespace OpenVSPE.UI
             }
         }
 
-        private async Task TestarBalancaAsync(ChannelConfig config)
+        private async Task TestarCanalSerialAsync(ChannelConfig config)
         {
+            // Só fala em "balança" quando o canal está marcado como balança; senão é um aparelho serial qualquer.
+            bool balanca = config.IsBalanca;
+            string titulo = balanca ? "Teste da balança" : "Teste do canal serial";
+            string aparelho = balanca ? "A balança" : $"O aparelho na {config.PortaCom}";
+
             Cursor = System.Windows.Input.Cursors.Wait;
             try
             {
                 var leitura = await TesteBalanca.LerAsync(config.IpEscuta, config.PortaTcp);
                 if (leitura.Count == 0)
                 {
-                    AdicionarLog($"Teste da balança {config.Nome}: sem resposta.");
-                    MessageBox.Show($"A balança do canal {config.Nome} não respondeu em 3 segundos.\n\nConfira o cabo, a porta {config.PortaCom} e a velocidade ({config.BaudRate}) do canal.",
-                        "Teste da balança", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AdicionarLog($"{titulo} {config.Nome}: sem resposta.");
+                    MessageBox.Show($"{aparelho} do canal {config.Nome} não respondeu em 3 segundos.\n\nConfira o cabo, a porta {config.PortaCom} e a velocidade ({config.BaudRate}) do canal.",
+                        titulo, MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
-                AdicionarLog($"Teste da balança {config.Nome}: {string.Join(" | ", leitura)}");
-                MessageBox.Show($"Peso lido da balança {config.Nome}:\n\n{string.Join("\n", leitura)}",
-                    "Teste da balança", MessageBoxButton.OK, MessageBoxImage.Information);
+                AdicionarLog($"{titulo} {config.Nome}: {string.Join(" | ", leitura)}");
+                string cabecalho = balanca ? $"Peso lido da balança {config.Nome}" : $"Dados recebidos da {config.PortaCom} no canal {config.Nome}";
+                MessageBox.Show($"{cabecalho}:\n\n{string.Join("\n", leitura)}",
+                    titulo, MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                AdicionarLog($"Erro no teste da balança: {ex.Message}");
+                AdicionarLog($"Erro no {titulo.ToLower()}: {ex.Message}");
                 MessageBox.Show($"Não consegui ligar no canal {config.Nome} (porta TCP {config.PortaTcp}).\n\nVeja se o canal está iniciado, com o ícone verde.\n\n{ex.Message}",
-                    "Teste da balança", MessageBoxButton.OK, MessageBoxImage.Error);
+                    titulo, MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
