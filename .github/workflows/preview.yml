@@ -1,0 +1,22 @@
+name: Preview das telas
+
+# Em cada PR, desenha os avisos da UI em PNG e anexa como artefato "telas", para conferir o visual antes de publicar.
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  telas:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet build src/OpenVSPE.UI/OpenVSPE.UI.csproj -c Release -o build/ui
+      - shell: pwsh
+        run: ./scripts/preview-telas.ps1 -Ui build/ui -Saida build/telas
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telas
+          path: build/telas
