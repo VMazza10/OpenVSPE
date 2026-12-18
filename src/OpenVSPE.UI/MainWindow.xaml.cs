@@ -389,7 +389,7 @@ namespace OpenVSPE.UI
         {
             AvisoWindow.Mostrar(this, TipoAviso.Sucesso,
                 novo ? "Canal cadastrado" : "Canal alterado",
-                novo ? "O canal foi cadastrado e salvo:" : "As alterações do canal foram salvas:",
+                novo ? "Canal cadastrado com sucesso:" : "Alterações salvas com sucesso:",
                 new[] { nome });
         }
 
