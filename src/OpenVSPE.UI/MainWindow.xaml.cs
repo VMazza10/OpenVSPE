@@ -384,14 +384,13 @@ namespace OpenVSPE.UI
         }
 
         // O OK do cadastro já grava o canal. Muita gente clicava em OK e depois em Salvar
-        // achando que precisava; o aviso deixa claro que não precisa.
+        // achando que precisava; o aviso mostra que já foi salvo.
         private void AvisarCanalSalvo(string nome, bool novo)
         {
             AvisoWindow.Mostrar(this, TipoAviso.Sucesso,
                 novo ? "Canal cadastrado" : "Canal alterado",
                 novo ? "O canal foi cadastrado e salvo:" : "As alterações do canal foram salvas:",
-                new[] { nome },
-                "Não precisa clicar em Salvar. Ao clicar em OK, o canal já fica gravado.");
+                new[] { nome });
         }
 
         private void btnRemover_Click(object sender, RoutedEventArgs e)
