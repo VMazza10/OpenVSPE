@@ -12,7 +12,7 @@ Nas balanças e em outros equipamentos seriais, ele recebe as requisições pela
 
 O programa roda como serviço do Windows. Ele continua funcionando quando o usuário sai da sessão e reinicia sozinho se falhar. A interface abre minimizada perto do relógio quando o Windows inicia.
 
-Dentro do próprio aplicativo há um botão "Testar" que imprime um cupom de teste. Assim dá para saber se o problema está no OpenVSPE ou na configuração do PDV.
+Dentro do próprio aplicativo há um botão "Testar": num canal de impressora ele imprime um cupom de teste, e num canal de balança mostra o peso que a balança mandou. Assim dá para saber se o problema está no OpenVSPE ou na configuração do PDV.
 
 ## Instalação
 
@@ -20,7 +20,7 @@ A instalação é quase toda automática:
 
 1. Baixe o `.zip` da Release, extraia e copie a pasta inteira para o computador onde a impressora ou a balança está ligada no cabo. O instalador (`OpenVSPE_V*.exe`) precisa das pastas `ui` e `service` ao lado dele.
 2. Dê dois cliques no instalador e confirme a permissão de administrador.
-3. Clique em "Instalar". O instalador baixa o .NET se precisar, configura o firewall, instala o serviço e cria o atalho que abre o programa junto com o Windows.
+3. Clique em "Instalar". O instalador baixa o .NET se precisar, configura o firewall, instala o serviço e cria o atalho que abre o programa junto com o Windows. Se achar o VSP antigo (o VspeXMenu ou o Virtual Serial Ports Emulator da Eterlogic), ele pergunta antes se pode desinstalar e tirar da inicialização do Windows. Responda **Sim**, porque os dois disputam a balança e a impressora com o OpenVSPE. Os canais salvos do VspeXMenu ficam guardados em `C:\ProgramData\VspeXMenu`.
 4. No final, clique em "Concluir". O aplicativo abre na hora.
 
 Depois disso, sempre que o computador ligar, o ícone do OpenVSPE fica na bandeja do sistema, perto do relógio.
@@ -60,6 +60,8 @@ Use este tipo quando a balança está numa porta COM, mas o sistema de vendas pr
 Depois de criar um canal, clique em "Iniciar" (o botão verde da barra superior). Quando o ícone ao lado do canal ficar verde, ele está pronto para receber as requisições. "Parar" desliga o canal.
 
 Para testar uma impressora, selecione-a na lista e clique em "Testar". Um cupom de teste sai na impressora. Se o nome estiver digitado errado, o programa avisa na tela.
+
+Para testar uma balança, coloque um peso no prato, selecione o canal dela e clique em "Testar". O canal precisa estar iniciado (ícone verde). O programa pede o peso e mostra o que a balança mandou, do jeito que ela mandou (por exemplo, `00150` numa Toledo quer dizer 0,150 kg). Se nada chegar em 3 segundos, ele avisa para conferir o cabo, a porta COM e a velocidade.
 
 O botão "Logs" abre a pasta com tudo o que o OpenVSPE recebeu e processou no dia. É o primeiro lugar para olhar quando algo não funciona.
 

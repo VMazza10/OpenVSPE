@@ -51,7 +51,7 @@
                 </StackPanel>
             </Button>
             <Separator/>
-            <Button x:Name="btnTestar" ToolTip="Testar Impress�o" Click="btnTestar_Click" Padding="6,4">
+            <Button x:Name="btnTestar" ToolTip="Testar impressão ou balança" Click="btnTestar_Click" Padding="6,4">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE769;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="Teal" VerticalAlignment="Center"/>
                     <TextBlock Text=" Testar" VerticalAlignment="Center" Margin="4,0,0,0"/>

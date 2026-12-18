@@ -128,11 +128,17 @@ namespace OpenVSPE.Setup
         {
             try
             {
+                var vspAntigo = VspAntigo(remover: false);
+                bool removerVspAntigo = vspAntigo.Count > 0 && MessageBox.Show(
+                    "Este computador tem o VSP antigo:\n\n" + string.Join("\n", vspAntigo.Select(v => "• " + v)) +
+                    "\n\nEle disputa a balança e a impressora com o OpenVSPE. Desinstalar o VSP antigo e tirar ele da inicialização do Windows?\n\nOs canais salvos dele ficam guardados.",
+                    "VSP antigo encontrado", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+
                 bool atualizando = btnUninstall.Visibility == Visibility.Visible;
                 lblStatus.Text = atualizando ? "Atualizando o OpenVSPE..." : "Instalando o OpenVSPE...";
                 MostrarProgresso();
 
-                await Task.Run(() => PerformInstallation());
+                await Task.Run(() => PerformInstallation(removerVspAntigo));
 
                 lblStatus.Text = atualizando ? "Atualização concluída!" : "Instalação concluída!";
                 lblSubStatus.Text = "O OpenVSPE já está aberto. Ao fechar a janela, ele continua funcionando perto do relógio do Windows.";
@@ -149,7 +155,7 @@ namespace OpenVSPE.Setup
             }
         }
 
-        private void PerformInstallation()
+        private void PerformInstallation(bool removerVspAntigo)
         {
             UpdateUI("Verificando pré-requisitos (.NET 8)...", 5);
             CheckAndInstallDotNet8();
@@ -158,6 +164,12 @@ namespace OpenVSPE.Setup
             // Tira o vigia agendado antes de fechar, senão ele reabre o programa enquanto os arquivos são trocados.
             RemoverTarefasAgendadas();
             StopExistingProcesses();
+
+            if (removerVspAntigo)
+            {
+                UpdateUI("Removendo o VSP antigo...", 15);
+                VspAntigo(remover: true);
+            }
 
             UpdateUI("Limpando diretórios de destino...", 20);
             if (Directory.Exists(_targetDir))
@@ -320,6 +332,87 @@ namespace OpenVSPE.Setup
             Thread.Sleep(1000);
             ExecuteCommand("sc.exe", "delete OpenVSPE");
             Thread.Sleep(1000);
+        }
+
+        // VSP antigo: o VspeXMenu (versão anterior deste programa) e o Virtual Serial Ports Emulator da Eterlogic.
+        // Eles abrem com o Windows e prendem as mesmas portas COM e TCP do OpenVSPE.
+        private static bool EhVspAntigo(string? texto) =>
+            texto != null && new[] { "VspeXMenu", "VSPEmulator", ".vspe" }.Any(m => texto.Contains(m, StringComparison.OrdinalIgnoreCase));
+
+        // Devolve o que achou do VSP antigo; com remover = true também desinstala e tira da inicialização do Windows.
+        // Os canais do VspeXMenu (em ProgramData) ficam.
+        private List<string> VspAntigo(bool remover)
+        {
+            var achados = new List<string>();
+            if (remover)
+            {
+                ExecuteCommand("sc.exe", "stop VspeXMenu");
+                ExecuteCommand("sc.exe", "delete VspeXMenu");
+                ExecuteCommand("netsh", "advfirewall firewall delete rule name=\"VspeXMenu TCP\"");
+                foreach (var processo in Process.GetProcesses())
+                    using (processo)
+                        try { if (EhVspAntigo(processo.ProcessName)) { processo.Kill(); processo.WaitForExit(3000); } } catch { }
+            }
+
+            var visoes = new[] { RegistryView.Registry64, RegistryView.Registry32 };
+
+            // Virtual Serial Ports Emulator: roda o desinstalador dele.
+            var desinstaladores = new HashSet<string>();
+            foreach (var visao in visoes)
+            {
+                using var lista = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, visao).OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
+                foreach (var nome in lista?.GetSubKeyNames() ?? Array.Empty<string>())
+                {
+                    using var programa = lista!.OpenSubKey(nome);
+                    // Versões antigas do VSPE gravam outro nome; o fabricante é sempre a Eterlogic.
+                    if (programa?.GetValue("DisplayName") is not string titulo
+                        || !(titulo.Contains("Serial Ports Emulator", StringComparison.OrdinalIgnoreCase)
+                             || (programa.GetValue("Publisher") as string ?? "").Contains("Eterlogic", StringComparison.OrdinalIgnoreCase))
+                        || programa.GetValue("UninstallString") is not string desinstalar || !desinstaladores.Add(desinstalar))
+                        continue;
+                    achados.Add(titulo);
+                    if (!remover) continue;
+                    // MSI: /I abre "alterar/reparar", /X remove. Sem reiniciar o PC no meio da instalação.
+                    if (desinstalar.StartsWith("MsiExec", StringComparison.OrdinalIgnoreCase))
+                        desinstalar = desinstalar.Replace("/I", "/X", StringComparison.OrdinalIgnoreCase) + " /qb /norestart";
+                    ExecuteCommand("cmd.exe", $"/c \"{desinstalar}\"");
+                }
+            }
+
+            // VspeXMenu: a pasta do programa.
+            foreach (var pasta in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Environment.GetEnvironmentVariable("ProgramW6432") }
+                         .Where(p => !string.IsNullOrEmpty(p)).Select(p => Path.Combine(p!, "VspeXMenu")).Distinct().Where(Directory.Exists))
+            {
+                achados.Add(pasta);
+                // Um arquivo que ficar travado não abre mais sozinho: não vale parar a instalação por ele.
+                if (remover) try { Directory.Delete(pasta, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+
+            // Atalhos na Inicialização e na Área de trabalho.
+            var shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+            foreach (var atalho in new[] { Environment.SpecialFolder.Startup, Environment.SpecialFolder.CommonStartup, Environment.SpecialFolder.Desktop, Environment.SpecialFolder.CommonDesktopDirectory }
+                         .Select(Environment.GetFolderPath).Where(Directory.Exists).Distinct().SelectMany(p => Directory.GetFiles(p, "*.lnk")))
+            {
+                string? alvo = null;
+                try { alvo = ((dynamic)shell).CreateShortcut(atalho).TargetPath; } catch { }
+                if (!EhVspAntigo(alvo)) continue;
+                achados.Add(atalho);
+                if (remover) File.Delete(atalho);
+            }
+
+            // Inicialização pelo registro (chaves Run), sem atalho.
+            foreach (var raiz in visoes.Select(v => RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, v)).Append(Registry.CurrentUser))
+            {
+                using var run = raiz.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", remover);
+                foreach (var nome in run?.GetValueNames() ?? Array.Empty<string>())
+                {
+                    if (!EhVspAntigo(run!.GetValue(nome) as string)) continue;
+                    achados.Add($"{nome} (inicialização do Windows)");
+                    if (remover) run.DeleteValue(nome, false);
+                }
+            }
+
+            return achados.Distinct().ToList();
         }
 
         // Cria \OpenVSPE\Vigia (reabre o OpenVSPE se cair) e \OpenVSPE\ReiniciarSpooler (destrava a fila).

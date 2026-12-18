@@ -399,16 +399,16 @@ namespace OpenVSPE.UI
             }
         }
 
-        private void btnTestar_Click(object sender, RoutedEventArgs e)
+        private async void btnTestar_Click(object sender, RoutedEventArgs e)
         {
             if (lstCanais.SelectedItem is not CanalItem item) return;
 
             var config = _config.Canais.FirstOrDefault(c => c.Id == item.Id);
             if (config == null) return;
 
-            if (config.Tipo != ChannelType.Printer)
+            if (config.Tipo == ChannelType.Serial)
             {
-                System.Windows.MessageBox.Show("O teste de impressao esta disponivel apenas para canais do tipo Printer.", "Atencao", MessageBoxButton.OK, MessageBoxImage.Information);
+                await TestarBalancaAsync(config);
                 return;
             }
 
@@ -449,6 +449,36 @@ namespace OpenVSPE.UI
             {
                 AdicionarLog($"Erro no teste de impressao: {ex.Message}");
                 System.Windows.MessageBox.Show($"Erro ao enviar teste de impressao:\n\n{ex.Message}\n\nVerifique se o nome da impressora esta EXATAMENTE igual ao Painel de Controle.", "Erro de Impressao", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private async Task TestarBalancaAsync(ChannelConfig config)
+        {
+            Cursor = System.Windows.Input.Cursors.Wait;
+            try
+            {
+                var leitura = await TesteBalanca.LerAsync(config.IpEscuta, config.PortaTcp);
+                if (leitura.Count == 0)
+                {
+                    AdicionarLog($"Teste da balança {config.Nome}: sem resposta.");
+                    MessageBox.Show($"A balança do canal {config.Nome} não respondeu em 3 segundos.\n\nConfira o cabo, a porta {config.PortaCom} e a velocidade ({config.BaudRate}) do canal.",
+                        "Teste da balança", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                AdicionarLog($"Teste da balança {config.Nome}: {string.Join(" | ", leitura)}");
+                MessageBox.Show($"Peso lido da balança {config.Nome}:\n\n{string.Join("\n", leitura)}",
+                    "Teste da balança", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                AdicionarLog($"Erro no teste da balança: {ex.Message}");
+                MessageBox.Show($"Não consegui ligar no canal {config.Nome} (porta TCP {config.PortaTcp}).\n\nVeja se o canal está iniciado, com o ícone verde.\n\n{ex.Message}",
+                    "Teste da balança", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                Cursor = System.Windows.Input.Cursors.Arrow;
             }
         }
 
