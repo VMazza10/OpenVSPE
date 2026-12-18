@@ -44,6 +44,7 @@ namespace OpenVSPE.UI
         public MainWindow()
         {
             InitializeComponent();
+            barraStatus.IpClicado += (_, _) => CopiarIp();
             _configManager = new ConfigManager();
             _config = _configManager.Carregar();
 
@@ -358,6 +359,7 @@ namespace OpenVSPE.UI
                 AtualizarLista();
                 AdicionarLog($"Canal criado: {dlg.Resultado.Nome}");
                 NotificarServico("reload");
+                CopiarIp();
                 AvisarCanalSalvo(dlg.Resultado.Nome, novo: true);
             }
         }
@@ -379,7 +381,42 @@ namespace OpenVSPE.UI
                 AtualizarLista();
                 AdicionarLog($"Canal editado: {dlg.Resultado.Nome}");
                 NotificarServico("reload");
+                CopiarIp();
                 AvisarCanalSalvo(dlg.Resultado.Nome, novo: false);
+            }
+        }
+
+        // ===== COPIAR IP =====
+
+        // Copia o IP da barra (só o número, ex.: 192.168.3.100) para colar no portal.
+        // Sem aviso na tela: só registra no log.
+        private void CopiarIp()
+        {
+            var ip = barraStatus.Ip.Trim();
+            if (!IpLocal.PodeCopiar(ip))
+            {
+                AdicionarLog("IP ainda não identificado. Nada foi copiado.");
+                return;
+            }
+
+            // Outro programa pode estar usando a área de transferência; tenta algumas vezes.
+            for (var tentativa = 1; tentativa <= 5; tentativa++)
+            {
+                try
+                {
+                    System.Windows.Clipboard.SetDataObject(ip, true);
+                    AdicionarLog($"IP {ip} copiado.");
+                    return;
+                }
+                catch (System.Runtime.InteropServices.COMException) when (tentativa < 5)
+                {
+                    Thread.Sleep(50);
+                }
+                catch (Exception ex)
+                {
+                    AdicionarLog($"Não foi possível copiar o IP: {ex.Message}");
+                    return;
+                }
             }
         }
 

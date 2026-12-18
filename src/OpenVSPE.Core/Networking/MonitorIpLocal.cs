@@ -104,6 +104,20 @@ namespace OpenVSPE.Core.Networking
     public static class IpLocal
     {
         /// <summary>
+        /// Diz se o texto é um IPv4 de verdade para copiar (ex.: "192.168.3.100").
+        /// Recusa vazio, "-" e 0.0.0.0, que só aparecem enquanto o IP não foi lido.
+        /// </summary>
+        public static bool PodeCopiar(string? ip)
+        {
+            if (string.IsNullOrWhiteSpace(ip)) return false;
+            var texto = ip.Trim();
+            if (texto.Split('.').Length != 4) return false;
+            return IPAddress.TryParse(texto, out var endereco)
+                && endereco.AddressFamily == AddressFamily.InterNetwork
+                && !endereco.Equals(IPAddress.Any);
+        }
+
+        /// <summary>
         /// IPv4 de todas as placas de rede ligadas, sem loopback e sem túneis.
         /// </summary>
         public static List<string> ListarIps()
