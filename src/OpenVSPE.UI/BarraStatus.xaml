@@ -29,16 +29,19 @@
                 <Rectangle Width="1" Height="14" Fill="#DDDDDD" Margin="0,0,12,0" VerticalAlignment="Center"/>
                 <TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#00ADB5"
                            VerticalAlignment="Center" Margin="0,0,6,0"/>
-                <TextBlock Text="IP" FontSize="11" Foreground="#888" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                <TextBlock x:Name="txtIpLocal" Text="-" FontSize="12" FontFamily="Consolas" FontWeight="SemiBold"
-                           Foreground="#333" VerticalAlignment="Center"/>
+                <TextBlock VerticalAlignment="Center">
+                    <Run Text="IP " FontSize="11" Foreground="#888"/><Run x:Name="txtIpLocal" Text="-" FontSize="12" FontFamily="Consolas"
+                         FontWeight="SemiBold" Foreground="#333"/>
+                </TextBlock>
             </StackPanel>
 
             <!-- Assinatura, com o nome em destaque -->
             <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                 <Rectangle Width="1" Height="14" Fill="#DDDDDD" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                <TextBlock Text="Desenvolvido por" FontSize="11" Foreground="#999" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                <TextBlock Text="Vinicius Mazaroski" FontSize="12" FontWeight="Bold" Foreground="#00959C" VerticalAlignment="Center"/>
+                <!-- Um TextBlock só, com dois trechos: o texto e o nome ficam na mesma linha de base -->
+                <TextBlock VerticalAlignment="Center">
+                    <Run Text="Desenvolvido por " FontSize="11" Foreground="#999"/><Run Text="Vinicius Mazaroski" FontSize="12" FontWeight="Bold" Foreground="#00959C"/>
+                </TextBlock>
             </StackPanel>
         </Grid>
     </Border>
