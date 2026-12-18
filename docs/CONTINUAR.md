@@ -10,7 +10,7 @@ Atualizado em 17/12/2026.
 
 ## Estado
 
-Feito (no `main`, ainda sem release):
+Feito e publicado na release **v2.0.18** (17/12/2026):
 
 1. **Instalador remove o VSP antigo.** Ao clicar em Instalar/Atualizar, o instalador procura o VspeXMenu (`Program Files\VspeXMenu`, serviço e regra de firewall `VspeXMenu`), o Virtual Serial Ports Emulator da Eterlogic (chave Uninstall) e atalhos ou entradas `Run` que apontem para `VspeXMenu`, `VSPEmulator` ou `.vspe`. Se achar algo, pergunta; só remove se a resposta for Sim. Código: `VspAntigo` e `EhVspAntigo` em `src/OpenVSPE.Setup/MainWindow.xaml.cs`.
 2. **Testar balança.** O botão "Testar" num canal Serial conecta na porta TCP do canal, manda ENQ (0x05) e mostra o que a balança respondeu. Código: `src/OpenVSPE.Core/TesteBalanca.cs`, testes em `tests/OpenVSPE.Tests/TesteBalancaTests.cs`.
@@ -19,8 +19,7 @@ Verificado: build Release limpo, 94 testes passando, detecção do VSP antigo ro
 
 ## Próximo passo
 
-1. Gerar a release (2.0.18) com `scripts/build.ps1` e publicar no GitHub.
-2. Testar num cliente: instalar por cima de um PC com o VSP antigo e conferir que ele sumiu da inicialização. Com peso na balança, clicar em "Testar".
+1. Testar num cliente: instalar por cima de um PC com o VSP antigo e conferir que ele sumiu da inicialização. Com peso na balança, clicar em "Testar".
 
 ## Pendências e riscos
 
