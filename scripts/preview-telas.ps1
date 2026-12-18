@@ -36,6 +36,8 @@ Aviso 'serial-sem-resposta' 'Atencao' 'Teste do canal serial' 'O aparelho na COM
 Aviso 'balanca-ok' 'Sucesso' 'Teste da balança' 'Peso lido da balança TCP COM1 : 8899:' @('00150') '' ''
 Aviso 'canal-parado' 'Erro' 'Teste da balança' 'Não consegui ligar no canal TCP COM1 : 8899 (porta TCP 8899).' @() 'Veja se o canal está iniciado, com o ícone verde.' 'Nenhuma conexão pôde ser feita porque a máquina de destino as recusou ativamente.'
 Aviso 'impressora-ok' 'Sucesso' 'Teste de impressão' 'Teste enviado para a impressora:' @('EPSON TM-T20') 'Verifique se o papel saiu impresso.' ''
+Aviso 'canal-cadastrado' 'Sucesso' 'Canal cadastrado' 'Canal cadastrado com sucesso:' @('TCP USB : 9100') '' ''
+Aviso 'canal-alterado' 'Sucesso' 'Canal alterado' 'Alterações salvas com sucesso:' @('TCP COM1 : 8899') '' ''
 
 # Ícone novo do botão Testar, como fica na barra
 $p = [System.Windows.Controls.StackPanel]::new(); $p.Orientation = 'Horizontal'; $p.Background = [System.Windows.Media.Brushes]::WhiteSmoke

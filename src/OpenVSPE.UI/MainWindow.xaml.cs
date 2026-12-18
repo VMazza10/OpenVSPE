@@ -358,6 +358,7 @@ namespace OpenVSPE.UI
                 AtualizarLista();
                 AdicionarLog($"Canal criado: {dlg.Resultado.Nome}");
                 NotificarServico("reload");
+                AvisarCanalSalvo(dlg.Resultado.Nome, novo: true);
             }
         }
 
@@ -378,7 +379,18 @@ namespace OpenVSPE.UI
                 AtualizarLista();
                 AdicionarLog($"Canal editado: {dlg.Resultado.Nome}");
                 NotificarServico("reload");
+                AvisarCanalSalvo(dlg.Resultado.Nome, novo: false);
             }
+        }
+
+        // O OK do cadastro já grava o canal. Muita gente clicava em OK e depois em Salvar
+        // achando que precisava; o aviso mostra que já foi salvo.
+        private void AvisarCanalSalvo(string nome, bool novo)
+        {
+            AvisoWindow.Mostrar(this, TipoAviso.Sucesso,
+                novo ? "Canal cadastrado" : "Canal alterado",
+                novo ? "Canal cadastrado com sucesso:" : "Alterações salvas com sucesso:",
+                new[] { nome });
         }
 
         private void btnRemover_Click(object sender, RoutedEventArgs e)
