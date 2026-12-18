@@ -274,9 +274,17 @@ namespace OpenVSPE.Setup
             });
         }
 
+        // Mesmo nome de Vigia.EventoFecharTela (o instalador não referencia o Core).
+        private const string EventoFecharTela = "OpenVSPE_FecharTela_Evento";
+
         private void StopExistingProcesses()
         {
             int currentPid = Environment.ProcessId;
+
+            // Primeiro pede para a tela fechar direito: tela encerrada à força deixa
+            // ícone "fantasma" na bandeja (some só quando passam o mouse por cima).
+            PedirParaTelaFechar(currentPid);
+
             for (int rodada = 0; rodada < 2; rodada++)
             {
                 if (rodada > 0)
@@ -313,6 +321,47 @@ namespace OpenVSPE.Setup
                 }
             }
             catch { }
+        }
+
+        private static void PedirParaTelaFechar(int currentPid)
+        {
+            try
+            {
+                using var evento = EventWaitHandle.OpenExisting(EventoFecharTela);
+                evento.Set();
+            }
+            catch
+            {
+                return; // Tela fechada ou de versão antiga, sem o sinal: segue para o encerramento à força.
+            }
+
+            // Espera até 5 s as telas saírem sozinhas (o motor não tem ícone e é encerrado depois).
+            var prazo = DateTime.UtcNow.AddSeconds(5);
+            while (DateTime.UtcNow < prazo)
+            {
+                bool telaAberta = false;
+                foreach (var processo in Process.GetProcesses())
+                {
+                    using (processo)
+                    {
+                        try
+                        {
+                            if (processo.Id != currentPid
+                                && processo.ProcessName.StartsWith("OpenVSPE", StringComparison.OrdinalIgnoreCase)
+                                && !processo.ProcessName.Equals("OpenVSPE.Service", StringComparison.OrdinalIgnoreCase))
+                            {
+                                telaAberta = true;
+                            }
+                        }
+                        catch { }
+                    }
+                }
+
+                if (!telaAberta)
+                    return;
+
+                Thread.Sleep(200);
+            }
         }
 
         private void CopyFiles(string source, string target)

@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using System.Threading;
 using System.Windows;
+using System.Windows.Threading;
 using OpenVSPE.Core;
 using OpenVSPE.Core.Configuration;
 
@@ -17,6 +18,20 @@ public partial class App : System.Windows.Application
     {
         bool peloVigiaAgendado = e.Args.Contains(Vigia.ArgumentoVigiaAgendado);
         _mutex = new Mutex(true, Vigia.MutexTela, out bool createdNew);
+
+        // "--sair" (Reabrir_OpenVSPE.bat): só pede para a tela aberta fechar direito, sem abrir nada.
+        if (e.Args.Contains(Vigia.ArgumentoSair))
+        {
+            if (createdNew)
+                _mutex.ReleaseMutex();
+            else
+                PedirParaFecharTelaAberta();
+
+            _mutex.Dispose();
+            _mutex = null;
+            System.Windows.Application.Current.Shutdown();
+            return;
+        }
 
         if (!createdNew)
         {
@@ -54,7 +69,43 @@ public partial class App : System.Windows.Application
         }
         catch { }
 
+        // Qualquer saída, até por erro ou desligamento do Windows, tira o ícone da bandeja.
+        // Sem isso o ícone fica "fantasma" e some só quando passam o mouse por cima.
+        Exit += (_, _) => TirarIconeDaBandeja();
+        SessionEnding += (_, _) => TirarIconeDaBandeja();
+        DispatcherUnhandledException += (_, _) => TirarIconeDaBandeja();
+        AppDomain.CurrentDomain.UnhandledException += (_, _) => TirarIconeDaBandeja();
+
         base.OnStartup(e);
+    }
+
+    private void TirarIconeDaBandeja()
+    {
+        try
+        {
+            if (Dispatcher.CheckAccess())
+                (MainWindow as OpenVSPE.UI.MainWindow)?.TirarIconeDaBandeja();
+            else
+                Dispatcher.Invoke(() => (MainWindow as OpenVSPE.UI.MainWindow)?.TirarIconeDaBandeja(),
+                    DispatcherPriority.Send, CancellationToken.None, TimeSpan.FromSeconds(2));
+        }
+        catch
+        {
+            // Saindo por erro: não troca o erro original por outro.
+        }
+    }
+
+    private static void PedirParaFecharTelaAberta()
+    {
+        try
+        {
+            using var evento = EventWaitHandle.OpenExisting(Vigia.EventoFecharTela);
+            evento.Set();
+        }
+        catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or UnauthorizedAccessException or IOException)
+        {
+            // Tela antiga, sem o sinal: o .bat encerra à força em seguida.
+        }
     }
 
     // Avisa a tela já aberta para aparecer. Falha (ex.: a aberta roda como administrador) cai no aviso antigo.
