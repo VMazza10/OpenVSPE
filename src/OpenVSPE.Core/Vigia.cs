@@ -33,6 +33,16 @@ namespace OpenVSPE.Core
         /// <summary>Sinal para a tela já aberta aparecer (quando alguém abre o atalho de novo).</summary>
         public const string EventoMostrarTela = "OpenVSPE_MostrarTela_Evento";
 
+        /// <summary>
+        /// Sinal para a tela fechar direito (tirando o ícone da bandeja). Usado pelo instalador e
+        /// pelo Reabrir_OpenVSPE.bat antes de encerrar à força: processo morto deixa ícone fantasma.
+        /// O instalador repete este nome porque não referencia o Core.
+        /// </summary>
+        public const string EventoFecharTela = "OpenVSPE_FecharTela_Evento";
+
+        /// <summary>Abre uma cópia só para pedir à tela aberta que feche (ver <see cref="EventoFecharTela"/>).</summary>
+        public const string ArgumentoSair = "--sair";
+
         public static string? AcharExeTela(string pastaUi)
         {
             try

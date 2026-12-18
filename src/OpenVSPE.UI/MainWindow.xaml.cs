@@ -54,6 +54,9 @@ namespace OpenVSPE.UI
             AtualizarLista();
             lstCanais.ItemsSource = _canalItems;
 
+            // Antes de pôr o ícone, apaga os ícones mortos de cópias encerradas à força.
+            _ = Task.Run(() => LimpezaBandeja.TirarIconesMortos());
+
             // Configura o system tray icon
             ConfigurarTrayIcon();
 
@@ -74,6 +77,9 @@ namespace OpenVSPE.UI
 
             // Outra cópia aberta pelo atalho pede para esta aparecer.
             EscutarPedidoParaMostrar();
+
+            // Instalador e Reabrir_OpenVSPE.bat pedem para fechar direito antes de encerrar à força.
+            EscutarPedidoParaFechar();
 
             if (Environment.GetCommandLineArgs().Contains(Vigia.ArgumentoMostrarTela))
             {
@@ -112,6 +118,56 @@ namespace OpenVSPE.UI
                 Name = "OpenVSPE pedido para mostrar"
             };
             escuta.Start();
+        }
+
+        private void EscutarPedidoParaFechar()
+        {
+            EventWaitHandle evento;
+            try
+            {
+                evento = new EventWaitHandle(false, EventResetMode.AutoReset, Vigia.EventoFecharTela);
+            }
+            catch
+            {
+                return; // Sem o sinal, quem pediu encerra à força e o ícone sai na próxima abertura.
+            }
+
+            var escuta = new Thread(() =>
+            {
+                if (evento.WaitOne())
+                    Dispatcher.BeginInvoke(new Action(EncerrarPorPedido));
+            })
+            {
+                IsBackground = true,
+                Name = "OpenVSPE pedido para fechar"
+            };
+            escuta.Start();
+        }
+
+        // Pedido do instalador/reparo: fecha mesmo com "Reabrir sozinho" ligado (quem pediu reabre depois).
+        private void EncerrarPorPedido()
+        {
+            _statusTimer.Stop();
+            TirarIconeDaBandeja();
+            System.Windows.Application.Current.Shutdown();
+        }
+
+        /// <summary>Remove o ícone da bandeja. Chamado em toda saída, inclusive por erro.</summary>
+        public void TirarIconeDaBandeja()
+        {
+            try
+            {
+                if (_trayIcon != null)
+                {
+                    _trayIcon.Visible = false;
+                    _trayIcon.Dispose();
+                    _trayIcon = null;
+                }
+            }
+            catch
+            {
+                // Saindo de qualquer jeito: não deixa um erro aqui impedir o fechamento.
+            }
         }
 
         private bool _isSyncing;
@@ -211,8 +267,7 @@ namespace OpenVSPE.UI
                 return;
             }
 
-            _trayIcon?.Dispose();
-            _trayIcon = null;
+            TirarIconeDaBandeja();
             System.Windows.Application.Current.Shutdown();
         }
 
