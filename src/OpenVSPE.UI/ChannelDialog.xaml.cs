@@ -165,7 +165,7 @@ namespace OpenVSPE.UI
                 var com = ObterTextoCombo(cmbPortaCom);
                 if (string.IsNullOrEmpty(com))
                 {
-                    System.Windows.MessageBox.Show("Selecione a porta COM.", "Validacao", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AvisoWindow.Mostrar(this, TipoAviso.Atencao, "Canal", "Selecione a porta COM.");
                     return;
                 }
 
@@ -199,7 +199,7 @@ namespace OpenVSPE.UI
                 var impressora = ObterTextoCombo(cmbImpressora);
                 if (string.IsNullOrEmpty(impressora))
                 {
-                    System.Windows.MessageBox.Show("Selecione a impressora.", "Validacao", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AvisoWindow.Mostrar(this, TipoAviso.Atencao, "Canal", "Selecione a impressora.");
                     return;
                 }
 
@@ -239,10 +239,10 @@ namespace OpenVSPE.UI
         {
             if (IpEscuta.EhValido(texto)) return true;
 
-            System.Windows.MessageBox.Show(
-                $"Interface IP '{texto}' inválida.\n\nUse 0.0.0.0 para escutar em todas as interfaces (recomendado), " +
-                "127.0.0.1/localhost para aceitar só conexões deste PC, ou um IP deste PC.",
-                "Validacao", MessageBoxButton.OK, MessageBoxImage.Warning);
+            AvisoWindow.Mostrar(this, TipoAviso.Atencao, "Canal", "Interface IP inválida:",
+                new[] { string.IsNullOrWhiteSpace(texto) ? "(vazio)" : texto },
+                "Use 0.0.0.0 para escutar em todas as interfaces (recomendado), " +
+                "127.0.0.1/localhost para aceitar só conexões deste PC, ou um IP deste PC.");
             return false;
         }
 

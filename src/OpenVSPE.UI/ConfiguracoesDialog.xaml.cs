@@ -7,7 +7,6 @@ using System.Windows;
 using OpenVSPE.Core;
 using OpenVSPE.Core.Configuration;
 using OpenVSPE.Core.Models;
-using MessageBox = System.Windows.MessageBox;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
 
@@ -168,7 +167,7 @@ namespace OpenVSPE.UI
                 while (!Vigia.MotorAberto())
                     await Task.Delay(100, prazo.Token);
 
-                MessageBox.Show(this, "Motor reiniciado.", Title, MessageBoxButton.OK, MessageBoxImage.Information);
+                AvisoWindow.Mostrar(this, TipoAviso.Sucesso, "Configurações", "Motor reiniciado.");
             }
             catch (OperationCanceledException)
             {
@@ -176,7 +175,7 @@ namespace OpenVSPE.UI
             }
             catch (Exception ex)
             {
-                MostrarErro($"Não foi possível reiniciar o motor.\n\n{ex.Message}");
+                MostrarErro("Não foi possível reiniciar o motor.", ex.Message);
             }
             finally
             {
@@ -236,7 +235,7 @@ namespace OpenVSPE.UI
             }
             catch (Exception ex)
             {
-                MostrarErro($"Não foi possível exportar os canais.\n\n{ex.Message}");
+                MostrarErro("Não foi possível exportar os canais.", ex.Message);
             }
         }
 
@@ -250,10 +249,9 @@ namespace OpenVSPE.UI
 
                 var canais = ConfigManager.LerCanaisExportados(File.ReadAllText(arquivo.FileName));
                 var canaisAnteriores = _config.Canais;
-                var resposta = MessageBox.Show(this,
-                    $"Isso troca os {canaisAnteriores.Count} canais atuais pelos {canais.Count} do arquivo. Continuar?",
-                    "Importar canais", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
-                if (resposta != MessageBoxResult.Yes)
+                if (!AvisoWindow.Confirmar(this, "Importar canais",
+                        $"Trocar os {canaisAnteriores.Count} canais atuais pelos {canais.Count} do arquivo?",
+                        null, "Os canais atuais serão substituídos.", "Importar", TipoAviso.Atencao))
                     return;
 
                 _config.Canais = canais;
@@ -275,13 +273,13 @@ namespace OpenVSPE.UI
             }
             catch (Exception ex)
             {
-                MostrarErro($"Não foi possível importar os canais.\n\n{ex.Message}");
+                MostrarErro("Não foi possível importar os canais.", ex.Message);
             }
         }
 
-        private void MostrarErro(string mensagem)
+        private void MostrarErro(string mensagem, string detalhe = "")
         {
-            MessageBox.Show(this, mensagem, Title, MessageBoxButton.OK, MessageBoxImage.Error);
+            AvisoWindow.Mostrar(this, TipoAviso.Erro, "Configurações", mensagem, nota: detalhe);
         }
     }
 }

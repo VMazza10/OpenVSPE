@@ -29,7 +29,7 @@ public partial class App : System.Windows.Application
 
             // Já está aberto: o vigia agendado e o vigia do motor saem sem avisar nada.
             if (!e.Args.Contains(Vigia.ArgumentoReaberturaTela) && !peloVigiaAgendado)
-                System.Windows.MessageBox.Show("O OpenVSPE já está em execução.", "Aviso", MessageBoxButton.OK, MessageBoxImage.Information);
+                AvisoWindow.Mostrar(null, TipoAviso.Info, "OpenVSPE", "O OpenVSPE já está em execução.");
 
             System.Windows.Application.Current.Shutdown();
             return;
