@@ -45,3 +45,12 @@ $i = [System.Windows.Controls.TextBlock]::new(); $i.Text = [string][char]0xE9D5;
 $t = [System.Windows.Controls.TextBlock]::new(); $t.Text = '  Testar'; $t.VerticalAlignment = 'Center'
 $p.Children.Add($i) | Out-Null; $p.Children.Add($t) | Out-Null
 Salvar $p 'icone-testar' 90
+
+# Barra de baixo da tela principal (serviço, IP e assinatura), na largura padrão da janela
+$tipoBarra = $asm.GetType('OpenVSPE.UI.BarraStatus')
+foreach ($estado in @(@('barra-ativo', $true), @('barra-inativo', $false))) {
+    $b = [Activator]::CreateInstance($tipoBarra)
+    $b.MostrarServico([Nullable[bool]]$estado[1])
+    $b.MostrarIp('192.168.3.100')
+    Salvar $b $estado[0] 800
+}
