@@ -61,7 +61,7 @@ Depois de criar um canal, clique em "Iniciar" (o botão verde da barra superior)
 
 Para testar uma impressora, selecione-a na lista e clique em "Testar". Um cupom de teste sai na impressora. Se o nome estiver digitado errado, o programa avisa na tela.
 
-Para testar uma balança, coloque um peso no prato, selecione o canal dela e clique em "Testar". O canal precisa estar iniciado (ícone verde). O programa pede o peso e mostra o que a balança mandou, do jeito que ela mandou (por exemplo, `00150` numa Toledo quer dizer 0,150 kg). Se nada chegar em 3 segundos, ele avisa para conferir o cabo, a porta COM e a velocidade.
+Para testar uma balança, coloque um peso no prato, selecione o canal dela e clique em "Testar". O canal precisa estar iniciado (ícone verde). O programa pede o peso e mostra o que a balança mandou, do jeito que ela mandou (por exemplo, `00150` numa Toledo quer dizer 0,150 kg). Se nada chegar em 3 segundos, ele avisa para conferir o cabo, a porta COM e a velocidade. Num canal serial sem "É uma Balança?" marcado, o teste é o mesmo, mas a tela fala do aparelho na porta COM, não de balança.
 
 O botão "Logs" abre a pasta com tudo o que o OpenVSPE recebeu e processou no dia. É o primeiro lugar para olhar quando algo não funciona.
 
