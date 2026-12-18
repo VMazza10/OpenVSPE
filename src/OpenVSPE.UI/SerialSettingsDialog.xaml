@@ -1,23 +1,27 @@
 <Window x:Class="OpenVSPE.UI.SerialSettingsDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Serial port settings" Height="360" Width="380" 
-        WindowStartupLocation="CenterOwner"
-        ResizeMode="NoResize"
-        Background="#F0F0F0">
+        xmlns:local="clr-namespace:OpenVSPE.UI"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Style="{DynamicResource JanelaEscura}"
+        Title="Configurações da porta serial" Width="444" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <local:TemaEscuro/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
 
-    <Grid Margin="12">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-
-        <!-- Tabela de configuracoes (estilo VSPE) -->
-        <Border Grid.Row="0" BorderBrush="#999" BorderThickness="1" Background="White">
+    <StackPanel>
+    <Grid Margin="20,16,20,18">
+        <!-- Tabela de configurações da porta -->
+        <GroupBox Header="Porta serial">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto" MinWidth="120"/>
+                    <ColumnDefinition Width="150"/>
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -29,8 +33,8 @@
                 </Grid.RowDefinitions>
 
                 <!-- Speed -->
-                <TextBlock Grid.Row="0" Grid.Column="0" Text="Speed" Padding="8,6" Background="#F8F8F8"/>
-                <ComboBox x:Name="cmbSpeed" Grid.Row="0" Grid.Column="1" Margin="4,4" IsEditable="True">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Velocidade (baud)" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                <ComboBox x:Name="cmbSpeed" Grid.Row="0" Grid.Column="1" Margin="0,4" IsEditable="True">
                     <ComboBoxItem Content="1200"/>
                     <ComboBoxItem Content="2400"/>
                     <ComboBoxItem Content="4800"/>
@@ -42,15 +46,15 @@
                 </ComboBox>
 
                 <!-- DTR/RTS -->
-                <TextBlock Grid.Row="1" Grid.Column="0" Text="DTR/RTS" Padding="8,6"/>
-                <ComboBox x:Name="cmbDtrRts" Grid.Row="1" Grid.Column="1" Margin="4,4">
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="DTR/RTS" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                <ComboBox x:Name="cmbDtrRts" Grid.Row="1" Grid.Column="1" Margin="0,4">
                     <ComboBoxItem Content="NO" IsSelected="True"/>
                     <ComboBoxItem Content="YES"/>
                 </ComboBox>
 
                 <!-- Parity -->
-                <TextBlock Grid.Row="2" Grid.Column="0" Text="Parity" Padding="8,6" Background="#F8F8F8"/>
-                <ComboBox x:Name="cmbParity" Grid.Row="2" Grid.Column="1" Margin="4,4">
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Paridade" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                <ComboBox x:Name="cmbParity" Grid.Row="2" Grid.Column="1" Margin="0,4">
                     <ComboBoxItem Content="no" IsSelected="True"/>
                     <ComboBoxItem Content="odd"/>
                     <ComboBoxItem Content="even"/>
@@ -59,8 +63,8 @@
                 </ComboBox>
 
                 <!-- Bits -->
-                <TextBlock Grid.Row="3" Grid.Column="0" Text="Bits" Padding="8,6"/>
-                <ComboBox x:Name="cmbBits" Grid.Row="3" Grid.Column="1" Margin="4,4">
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Bits de dados" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                <ComboBox x:Name="cmbBits" Grid.Row="3" Grid.Column="1" Margin="0,4">
                     <ComboBoxItem Content="5"/>
                     <ComboBoxItem Content="6"/>
                     <ComboBoxItem Content="7"/>
@@ -68,24 +72,25 @@
                 </ComboBox>
 
                 <!-- Stop bits -->
-                <TextBlock Grid.Row="4" Grid.Column="0" Text="Stop bits" Padding="8,6" Background="#F8F8F8"/>
-                <ComboBox x:Name="cmbStopBits" Grid.Row="4" Grid.Column="1" Margin="4,4">
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="Stop bits" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                <ComboBox x:Name="cmbStopBits" Grid.Row="4" Grid.Column="1" Margin="0,4">
                     <ComboBoxItem Content="1" IsSelected="True"/>
                     <ComboBoxItem Content="1.5"/>
                     <ComboBoxItem Content="2"/>
                 </ComboBox>
 
                 <!-- ReadIntervalTimeout -->
-                <TextBlock Grid.Row="5" Grid.Column="0" Text="ReadIntervalTimeout" Padding="8,6"/>
-                <TextBox x:Name="txtReadTimeout" Grid.Row="5" Grid.Column="1" Text="100" Margin="4,4" Padding="4,2"
-                         VerticalContentAlignment="Center"/>
+                <TextBlock Grid.Row="5" Grid.Column="0" Text="ReadIntervalTimeout (ms)" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                <TextBox x:Name="txtReadTimeout" Grid.Row="5" Grid.Column="1" Text="100" Margin="0,4"/>
             </Grid>
-        </Border>
-
-        <!-- Botoes -->
-        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button Content="OK" Width="80" Padding="4,6" Margin="0,0,8,0" Click="btnOk_Click" IsDefault="True"/>
-            <Button Content="Cancel" Width="80" Padding="4,6" Click="btnCancelar_Click" IsCancel="True"/>
-        </StackPanel>
+        </GroupBox>
     </Grid>
+
+        <Border Style="{StaticResource Rodape}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Cancelar" Width="110" Margin="0,0,10,0" Click="btnCancelar_Click" IsCancel="True"/>
+                <Button Content="OK" Width="110" Click="btnOk_Click" IsDefault="True" Style="{StaticResource BotaoPrincipal}"/>
+            </StackPanel>
+        </Border>
+    </StackPanel>
 </Window>
