@@ -68,12 +68,12 @@ namespace OpenVSPE.Setup
 
         private async void btnUninstall_Click(object sender, RoutedEventArgs e)
         {
-            if (MessageBox.Show("Remover o OpenVSPE deste computador?", "Desinstalar",
-                    MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            if (!PerguntaWindow.Perguntar(this, "Desinstalar", "Remover o OpenVSPE deste computador?",
+                    Array.Empty<string>(), "", textoSim: "Sim, remover"))
                 return;
 
-            bool apagarCanais = MessageBox.Show("Apagar também os canais e os logs?\n\nEscolha Não se for instalar de novo.", "Desinstalar",
-                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+            bool apagarCanais = PerguntaWindow.Perguntar(this, "Desinstalar", "Apagar também os canais e os logs?",
+                Array.Empty<string>(), "Escolha Não se for instalar de novo.", padraoNao: true);
 
             try
             {
@@ -90,7 +90,7 @@ namespace OpenVSPE.Setup
             {
                 lblStatus.Text = "Não foi possível desinstalar.";
                 MostrarErro();
-                MessageBox.Show($"Erro durante a desinstalação: {ex.Message}", "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+                PerguntaWindow.Avisar(this, "Desinstalar", "Não foi possível desinstalar.", "", ex.Message);
             }
         }
 
@@ -154,7 +154,7 @@ namespace OpenVSPE.Setup
             {
                 lblStatus.Text = "Não foi possível instalar.";
                 MostrarErro();
-                MessageBox.Show($"Erro durante a instalação: {ex.Message}", "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+                PerguntaWindow.Avisar(this, "Instalar", "Não foi possível instalar.", "", ex.Message);
             }
         }
 
