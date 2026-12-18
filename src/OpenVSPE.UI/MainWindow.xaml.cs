@@ -605,13 +605,11 @@ namespace OpenVSPE.UI
             try
             {
                 var disponivel = await PipeClient.ServicoDisponivelAsync();
-                statusDot.Fill = disponivel ? System.Windows.Media.Brushes.LimeGreen : System.Windows.Media.Brushes.OrangeRed;
-                txtStatus.Text = disponivel ? "Servico ativo" : "Servico inativo";
+                barraStatus.MostrarServico(disponivel);
             }
             catch
             {
-                statusDot.Fill = System.Windows.Media.Brushes.Gray;
-                txtStatus.Text = "Erro ao verificar servico";
+                barraStatus.MostrarServico(null);
             }
         }
 
@@ -645,7 +643,7 @@ namespace OpenVSPE.UI
             {
                 var ips = IpLocal.ListarIps();
                 var principal = IpLocal.ObterIpPrincipal();
-                txtIpLocal.Text = "IP: " + (principal ?? ips.FirstOrDefault() ?? "0.0.0.0");
+                barraStatus.MostrarIp(principal ?? ips.FirstOrDefault() ?? "0.0.0.0");
 
                 switch (_detectorIp.Verificar(ips, principal, DateTime.Now))
                 {
