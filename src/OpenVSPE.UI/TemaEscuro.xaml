@@ -368,7 +368,8 @@
         <Setter Property="Foreground" Value="#F2F2F2"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="Padding" Value="8,6,30,6"/>
-        <Setter Property="MinHeight" Value="32"/>
+        <!-- Mesma altura dos campos de texto -->
+        <Setter Property="MinHeight" Value="38"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
             <Setter.Value>

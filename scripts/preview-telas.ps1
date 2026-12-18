@@ -100,7 +100,7 @@ Tentar 'configuracoes' {
     $cfg = [Activator]::CreateInstance($core.GetType('OpenVSPE.Core.Models.AppConfig'))
     $cfg.IpConhecido = '192.168.3.100'
     $pasta = Join-Path ([System.IO.Path]::GetTempPath()) 'openvspe-preview'
-    $mgr = [Activator]::CreateInstance($core.GetType('OpenVSPE.Core.Configuration.ConfigManager'), @($pasta))
+    $mgr = [Activator]::CreateInstance($core.GetType('OpenVSPE.Core.Configuration.ConfigManager'), [object[]]@([string]$pasta))
     $w = [Activator]::CreateInstance($asm.GetType('OpenVSPE.UI.ConfiguracoesDialog'), @($cfg, $mgr))
     $w.FindName('chkReabrirSozinho').IsChecked = $true
     $w.FindName('chkAlertarImpressora').IsChecked = $true
