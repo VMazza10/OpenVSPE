@@ -15,6 +15,7 @@
 #   .\atualizar-openvspe.ps1 -Agora                 procura, baixa e instala já
 #   .\atualizar-openvspe.ps1 -Pacote C:\x\OpenVSPE_V2.0.31.zip -Agora   instala de um zip local
 #   .\atualizar-openvspe.ps1 -SoVerificar           só diz se tem versão nova
+#   .\atualizar-openvspe.ps1 -SoBaixar              baixa e deixa pronta, sem instalar
 # Log: %ProgramData%\OpenVSPE\atualizacao\atualizacao.log
 # ===================================================================
 param(
@@ -22,6 +23,7 @@ param(
     [int]$MinutosAposLigar = 10,
     [switch]$Agora,
     [switch]$SoVerificar,
+    [switch]$SoBaixar,
     [string]$Pacote = '',
     [string]$VersaoInstalada = ''   # só para teste: finge que esta é a versão instalada
 )
@@ -284,7 +286,7 @@ try {
         if (Instalar $v $atual) { exit 0 } else { exit 1 }
     }
 
-    if (-not $SoVerificar) {
+    if (-not $SoVerificar -and -not $SoBaixar) {
         # 1. Versão já baixada num boot anterior: instala sem depender da internet.
         $pronta = Versao-Pronta
         if ($pronta -and $pronta -gt $atual -and (Tentativas $pronta) -lt $MaxTentativas -and (Logo-Apos-Ligar)) {
@@ -301,6 +303,7 @@ try {
     if ($SoVerificar) { exit 0 }
 
     if (-not (Esta-Pronta $ultima)) { Baixar-Versao $release $ultima }
+    if ($SoBaixar) { exit 0 }
     if ((Tentativas $ultima) -ge $MaxTentativas) { exit 1 }
 
     # 3. Ainda no começo do boot: instala já. Senão, fica para o próximo boot.
