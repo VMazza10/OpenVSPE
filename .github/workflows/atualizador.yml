@@ -97,6 +97,7 @@ jobs:
           if ($codigo -eq 0) { throw 'O atualizador devia acusar a falha.' }
           if (-not (Test-Path "$env:PASTA\ui\OpenVSPE_V9.0.2.exe")) { throw 'A 9.0.2 não foi restaurada.' }
           if (-not (Test-Path "$env:PASTA\service\OpenVSPE.Service.exe")) { throw 'O motor não foi restaurado.' }
+          exit 0   # o código 1 do atualizador era o esperado aqui
 
       - name: Ler e baixar a última Release do GitHub
         shell: powershell
