@@ -29,7 +29,13 @@ jobs:
         run: |
           foreach ($v in '9.0.1', '9.0.2') {
             ./scripts/build.ps1 -Versao $v | Out-Null
-            if (-not (Test-Path "build/releases/DEPLOY/OpenVSPE_V$v.exe")) { throw "Instalador $v não foi gerado." }
+            Get-ChildItem build/releases/DEPLOY -Recurse -File -Filter *.exe | ForEach-Object { $_.FullName }
+            foreach ($f in "OpenVSPE_V$v.exe", "ui/OpenVSPE_V$v.exe", 'service/OpenVSPE.Service.exe') {
+              if (-not (Test-Path "build/releases/DEPLOY/$f")) {
+                Get-ChildItem logs -Filter 'build_*.log' | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content -Tail 60
+                throw "$f ($v) não foi gerado."
+              }
+            }
             New-Item -ItemType Directory -Path pacotes -Force | Out-Null
             Compress-Archive -Path build/releases/DEPLOY/* -DestinationPath "pacotes/OpenVSPE_V$v.zip"
           }
@@ -43,6 +49,7 @@ jobs:
           $log = "$PWD\inst1.log"
           $p = Start-Process -FilePath "inst1\OpenVSPE_V9.0.1.exe" -ArgumentList '--silencioso', '--log', "`"$log`"" -PassThru -Wait
           Get-Content $log
+          Get-ChildItem $env:PASTA -Recurse -File -Filter *.exe | ForEach-Object { $_.FullName }
           if ($p.ExitCode -ne 0) { throw "Instalador saiu com código $($p.ExitCode)" }
           if (-not (Test-Path "$env:PASTA\ui\OpenVSPE_V9.0.1.exe")) { throw 'Exe da UI não foi instalado.' }
           if (-not (Test-Path "$env:PASTA\service\atualizar-openvspe.ps1")) { throw 'Script de atualização não foi instalado.' }
