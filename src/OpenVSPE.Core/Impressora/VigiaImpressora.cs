@@ -9,9 +9,12 @@ namespace OpenVSPE.Core.Impressora
     /// <list type="number">
     /// <item>Aviso "Aguarde": manda reimprimir (até <see cref="MaxReimpressoes"/> vezes, sem apagar nada) e depois
     /// reinicia o Spooler com força (limpa a fila) e o canal reenvia o impresso guardado.</item>
-    /// <item>Se continuar travada: pede para tirar e colocar o cabo USB. Quando a impressora some e volta
-    /// (ou depois de <see cref="TempoEsperaUsb"/>), manda reimprimir e, se precisar, reinicia o Spooler mais uma vez.</item>
-    /// <item>Só então mostra o aviso do suporte.</item>
+    /// <item>Depois de limpar, só diz que destravou quando um trabalho sai da fila. Se a fila ficou vazia,
+    /// manda um teste sem papel (<see cref="AcaoRecuperacao.EnviarTeste"/>) e espera.</item>
+    /// <item>Se o reenviado ou o teste travar: não limpa mais a fila (fica a prova na fila) e deixa o aviso fixo
+    /// de tirar e colocar o cabo USB e chamar o suporte. Quando a impressora some e volta
+    /// (ou depois de <see cref="TempoEsperaUsb"/>), só manda reimprimir.</item>
+    /// <item>O aviso fecha sozinho quando a fila esvazia.</item>
     /// </list></item>
     /// <item>Spooler parado: reinicia o Spooler; se não voltar, pede para reconectar a USB e reinicia mais uma vez.</item>
     /// <item>No máximo <see cref="MaxReiniciosPorHora"/> reinícios do Spooler por hora.</item>
@@ -28,6 +31,11 @@ namespace OpenVSPE.Core.Impressora
         private DateTime? _ultimaAcao;
         private int _reimpressoes;
         private int _reiniciosNesteTravamento;
+
+        // Depois de limpar a fila: precisa ver um trabalho sair da fila antes de dizer que destravou.
+        private bool _verificar;
+        private bool _viuTrabalho;
+        private bool _testeEnviado;
 
         // Fase USB
         private DateTime _inicioUsb;
@@ -81,16 +89,43 @@ namespace OpenVSPE.Core.Impressora
             if (!recuperarSozinho && _fase != Fase.Ocioso)
                 Esquecer();
 
+            var pendente = AvaliadorImpressora.TemTrabalhoPendente(foto);
+            if (_verificar && pendente)
+                _viuTrabalho = true;
+
             if (problema == ProblemaImpressora.Nenhum)
             {
-                // Resolvido: fila vazia (imprimiu) ou ficou bem por bastante tempo. Depois de desistir, qualquer melhora recomeça do zero.
-                if (_fase is Fase.Ocioso or Fase.Desistiu || !AvaliadorImpressora.TemTrabalhoPendente(foto) || agoraUtc - _desde >= TempoParaEsquecer)
+                // Depois de desistir, qualquer melhora recomeça do zero.
+                if (_fase is Fase.Ocioso or Fase.Desistiu)
                 {
                     Esquecer();
                     return new(ProblemaImpressora.Nenhum, AcaoRecuperacao.Nenhuma, problema);
                 }
 
-                // Ainda no meio da recuperação (ex.: impresso reenviado esperando na fila): mantém o aviso da fase.
+                if (_verificar)
+                {
+                    // Fila limpa: só destravou se um trabalho (reenviado ou teste) saiu da fila.
+                    if (pendente)
+                        return new(AvisoDaFase(), AcaoRecuperacao.Nenhuma, problema);
+
+                    if (_viuTrabalho || _testeEnviado)
+                    {
+                        Esquecer();
+                        return new(ProblemaImpressora.Nenhum, AcaoRecuperacao.Nenhuma, problema);
+                    }
+
+                    _testeEnviado = true;
+                    return new(AvisoDaFase(), AcaoRecuperacao.EnviarTeste, problema);
+                }
+
+                // Resolvido: fila vazia (imprimiu) ou ficou bem por bastante tempo.
+                if (!pendente || agoraUtc - _desde >= TempoParaEsquecer)
+                {
+                    Esquecer();
+                    return new(ProblemaImpressora.Nenhum, AcaoRecuperacao.Nenhuma, problema);
+                }
+
+                // Ainda no meio da recuperação: mantém o aviso da fase.
                 return new(AvisoDaFase(), AcaoRecuperacao.Nenhuma, problema);
             }
 
@@ -138,6 +173,7 @@ namespace OpenVSPE.Core.Impressora
                 _reiniciosNesteTravamento++;
                 _reinicios.Enqueue(agora);
                 _ultimaAcao = agora;
+                ComecarVerificacao();
                 return new(ProblemaImpressora.Destravando, AcaoRecuperacao.ReiniciarSpooler, problema);
             }
 
@@ -169,45 +205,55 @@ namespace OpenVSPE.Core.Impressora
             if (problema is ProblemaImpressora.SemPapel or ProblemaImpressora.Erro)
                 return new(problema, AcaoRecuperacao.Nenhuma, problema);
 
-            if (_passoUsb == 0)
+            if (problema == ProblemaImpressora.SpoolerParado)
             {
-                // Spooler parado: nada para reimprimir, vai direto para o reinício.
-                if (problema == ProblemaImpressora.SpoolerParado && (_desconectouEm is not null || agora - _inicioUsb >= TempoEsperaUsb))
-                    _passoUsb = 1;
+                // Spooler parado: não há fila para proteger, reinicia mais uma vez depois da USB.
+                if (_passoUsb == 0)
+                {
+                    if (_desconectouEm is null && agora - _inicioUsb < TempoEsperaUsb)
+                        return new(ProblemaImpressora.ReconectarUsb, AcaoRecuperacao.Nenhuma, problema);
+
+                    if (_reinicios.Count < MaxReiniciosPorHora)
+                    {
+                        _passoUsb = 1;
+                        _reinicios.Enqueue(agora);
+                        _ultimaAcao = agora;
+                        ComecarVerificacao();
+                        return new(ProblemaImpressora.Destravando, AcaoRecuperacao.ReiniciarSpooler, problema);
+                    }
+                }
+
+                if (EsperandoAcao(agora))
+                    return new(ProblemaImpressora.Destravando, AcaoRecuperacao.Nenhuma, problema);
+
+                _fase = Fase.Desistiu;
+                return new(problema, AcaoRecuperacao.Nenhuma, problema);
             }
 
-            if (_passoUsb == 0)
+            // Fila travada: não limpa mais a fila (fica a prova). Aviso fixo até a fila esvaziar.
+            if (_desconectouEm is not null)
             {
-                if (_desconectouEm is not null)
-                {
-                    // A impressora sumiu e voltou: espera ela se acomodar.
-                    _reconectouEm ??= agora;
-                    if (agora - _reconectouEm.Value < EsperaAposReconectar)
-                        return new(ProblemaImpressora.Destravando, AcaoRecuperacao.Nenhuma, problema);
-                }
-                else if (agora - _inicioUsb < TempoEsperaUsb)
-                {
+                // A impressora sumiu e voltou: espera ela se acomodar e manda reimprimir (sem apagar nada).
+                _reconectouEm ??= agora;
+                if (agora - _reconectouEm.Value < EsperaAposReconectar)
                     return new(ProblemaImpressora.ReconectarUsb, AcaoRecuperacao.Nenhuma, problema);
-                }
 
+                _desconectouEm = null;
+                _reconectouEm = null;
                 _passoUsb = 1;
                 _ultimaAcao = agora;
-                return new(ProblemaImpressora.Destravando, AcaoRecuperacao.Reimprimir, problema);
+                return new(ProblemaImpressora.ReconectarUsb, AcaoRecuperacao.Reimprimir, problema);
             }
 
-            if (EsperandoAcao(agora))
-                return new(ProblemaImpressora.Destravando, AcaoRecuperacao.Nenhuma, problema);
-
-            if (_passoUsb == 1 && _reinicios.Count < MaxReiniciosPorHora)
+            if (_passoUsb == 0 && agora - _inicioUsb >= TempoEsperaUsb)
             {
-                _passoUsb = 2;
-                _reinicios.Enqueue(agora);
+                // Ninguém mexeu no cabo: tenta reimprimir uma vez, sem apagar nada.
+                _passoUsb = 1;
                 _ultimaAcao = agora;
-                return new(ProblemaImpressora.Destravando, AcaoRecuperacao.ReiniciarSpooler, problema);
+                return new(ProblemaImpressora.ReconectarUsb, AcaoRecuperacao.Reimprimir, problema);
             }
 
-            _fase = Fase.Desistiu;
-            return new(problema, AcaoRecuperacao.Nenhuma, problema);
+            return new(ProblemaImpressora.ReconectarUsb, AcaoRecuperacao.Nenhuma, problema);
         }
 
         private bool EsperandoAcao(DateTime agora) =>
@@ -215,9 +261,16 @@ namespace OpenVSPE.Core.Impressora
 
         private ProblemaImpressora AvisoDaFase() => _fase switch
         {
-            Fase.Usb when _passoUsb == 0 && _desconectouEm is null => ProblemaImpressora.ReconectarUsb,
+            Fase.Usb => ProblemaImpressora.ReconectarUsb,
             _ => ProblemaImpressora.Destravando
         };
+
+        private void ComecarVerificacao()
+        {
+            _verificar = true;
+            _viuTrabalho = false;
+            _testeEnviado = false;
+        }
 
         private void Esquecer()
         {
@@ -228,6 +281,9 @@ namespace OpenVSPE.Core.Impressora
             _desconectouEm = null;
             _reconectouEm = null;
             _passoUsb = 0;
+            _verificar = false;
+            _viuTrabalho = false;
+            _testeEnviado = false;
         }
     }
 }

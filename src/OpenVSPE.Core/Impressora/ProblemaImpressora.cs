@@ -40,7 +40,13 @@ namespace OpenVSPE.Core.Impressora
         Reimprimir = 1,
 
         /// <summary>Reinicia o Spooler, o que limpa a fila, e depois reenvia os impressos guardados.</summary>
-        ReiniciarSpooler = 2
+        ReiniciarSpooler = 2,
+
+        /// <summary>
+        /// Depois de limpar a fila sem nada para reenviar: manda um trabalho de teste que não gasta papel (ESC @),
+        /// para provar que a impressora voltou antes de dizer que destravou.
+        /// </summary>
+        EnviarTeste = 3
     }
 
     /// <summary>
