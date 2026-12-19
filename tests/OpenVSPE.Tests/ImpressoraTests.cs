@@ -153,7 +153,7 @@ public class VigiaImpressoraTests
     }
 
     [Fact]
-    public void FilaTravada_Automatico_DepoisUsb_DepoisSuporte()
+    public void FilaTravada_DepoisDaUsb_AvisoFixo_NuncaLimpaDeNovo()
     {
         var vigia = Lento();
         var t = AteOPedidoDeUsb(vigia);
@@ -161,19 +161,23 @@ public class VigiaImpressoraTests
         // Ninguém mexeu no cabo: continua pedindo até dar o tempo.
         Assert.Equal(ProblemaImpressora.ReconectarUsb, vigia.Verificar(Travada(), t.AddSeconds(60), true).Aviso);
 
+        // Depois do tempo: só manda reimprimir (sem apagar), e o aviso continua fixo.
         t = t.AddMinutes(2);
         var d = vigia.Verificar(Travada(), t, true);
         Assert.Equal(AcaoRecuperacao.Reimprimir, d.Acao);
-        Assert.Equal(ProblemaImpressora.Destravando, d.Aviso);
+        Assert.Equal(ProblemaImpressora.ReconectarUsb, d.Aviso);
 
-        t = t.AddSeconds(30);
-        Assert.Equal(AcaoRecuperacao.ReiniciarSpooler, vigia.Verificar(Travada(), t, true).Acao);
+        // Por muito tempo: nunca reinicia o Spooler (não limpa a fila) nem troca o aviso.
+        for (int i = 1; i <= 60; i++)
+        {
+            d = vigia.Verificar(Travada(), t.AddSeconds(i * 30), true);
+            Assert.Equal(AcaoRecuperacao.Nenhuma, d.Acao);
+            Assert.Equal(ProblemaImpressora.ReconectarUsb, d.Aviso);
+        }
+        Assert.False(vigia.Desistiu);
 
-        t = t.AddSeconds(30);
-        d = vigia.Verificar(Travada(), t, true);
-        Assert.Equal(AcaoRecuperacao.Nenhuma, d.Acao);
-        Assert.Equal(ProblemaImpressora.FilaTravada, d.Aviso);
-        Assert.True(vigia.Desistiu);
+        // Imprimiu (fila vazia): aviso sai sozinho.
+        Assert.Equal(ProblemaImpressora.Nenhum, vigia.Verificar(Normal, t.AddHours(1), true).Aviso);
     }
 
     [Fact]
@@ -187,17 +191,63 @@ public class VigiaImpressoraTests
         Assert.Equal(ProblemaImpressora.ReconectarUsb, d.Aviso);
         Assert.Equal(ProblemaImpressora.Offline, d.Detectado);
 
-        // Cabo de volta: espera 10 s e manda reimprimir.
+        // Cabo de volta: espera 10 s e manda reimprimir, com o aviso fixo.
         d = vigia.Verificar(Travada(), t.AddSeconds(15), true);
         Assert.Equal(AcaoRecuperacao.Nenhuma, d.Acao);
-        Assert.Equal(ProblemaImpressora.Destravando, d.Aviso);
-        Assert.Equal(AcaoRecuperacao.Reimprimir, vigia.Verificar(Travada(), t.AddSeconds(25), true).Acao);
+        Assert.Equal(ProblemaImpressora.ReconectarUsb, d.Aviso);
+        d = vigia.Verificar(Travada(), t.AddSeconds(25), true);
+        Assert.Equal(AcaoRecuperacao.Reimprimir, d.Acao);
+        Assert.Equal(ProblemaImpressora.ReconectarUsb, d.Aviso);
 
         // Imprimiu: fila vazia, tudo volta ao normal.
         d = vigia.Verificar(Normal, t.AddSeconds(30), true);
         Assert.Equal(ProblemaImpressora.Nenhum, d.Aviso);
         Assert.False(vigia.NaFaseUsb);
         Assert.False(vigia.Desistiu);
+    }
+
+    [Fact]
+    public void DepoisDeLimpar_FilaVazia_MandaTeste_ESoDestravaQuandoOTesteSai()
+    {
+        var vigia = Lento(maxReimpressoes: 0);
+        vigia.Verificar(Travada(), T0, true);
+        Assert.Equal(AcaoRecuperacao.ReiniciarSpooler, vigia.Verificar(Travada(), T0.AddSeconds(15), true).Acao);
+
+        // Fila limpa e nada para reenviar: não diz que destravou, manda o teste.
+        var d = vigia.Verificar(Normal, T0.AddSeconds(20), true);
+        Assert.Equal(AcaoRecuperacao.EnviarTeste, d.Acao);
+        Assert.Equal(ProblemaImpressora.Destravando, d.Aviso);
+
+        // Teste na fila: espera.
+        var teste = new FotoImpressora { Trabalhos = new[] { new TrabalhoNaFila(9, 0, T0.AddSeconds(20)) } };
+        d = vigia.Verificar(teste, T0.AddSeconds(25), true);
+        Assert.Equal(AcaoRecuperacao.Nenhuma, d.Acao);
+        Assert.Equal(ProblemaImpressora.Destravando, d.Aviso);
+
+        // O teste saiu da fila: agora sim destravou.
+        Assert.Equal(ProblemaImpressora.Nenhum, vigia.Verificar(Normal, T0.AddSeconds(30), true).Aviso);
+    }
+
+    [Fact]
+    public void DepoisDeLimpar_TesteTrava_AvisoFixoUsb_SemLimparDeNovo()
+    {
+        var vigia = Lento(maxReimpressoes: 0);
+        vigia.Verificar(Travada(), T0, true);
+        Assert.Equal(AcaoRecuperacao.ReiniciarSpooler, vigia.Verificar(Travada(), T0.AddSeconds(15), true).Acao);
+        Assert.Equal(AcaoRecuperacao.EnviarTeste, vigia.Verificar(Normal, T0.AddSeconds(20), true).Acao);
+
+        // O teste ficou parado na fila mais que o limite: travada de verdade.
+        var testeTravado = new FotoImpressora { Trabalhos = new[] { new TrabalhoNaFila(9, 0, T0.AddSeconds(20)) } };
+        var d = vigia.Verificar(testeTravado, T0.AddSeconds(85), true);
+        Assert.Equal(ProblemaImpressora.ReconectarUsb, d.Aviso);
+
+        for (int i = 1; i <= 20; i++)
+        {
+            d = vigia.Verificar(testeTravado, T0.AddSeconds(85 + i * 30), true);
+            Assert.NotEqual(AcaoRecuperacao.ReiniciarSpooler, d.Acao);
+            Assert.NotEqual(AcaoRecuperacao.EnviarTeste, d.Acao);
+            Assert.Equal(ProblemaImpressora.ReconectarUsb, d.Aviso);
+        }
     }
 
     [Fact]
