@@ -35,7 +35,7 @@ namespace OpenVSPE.Core.Impressora
         public const uint JobRetained = 0x00002000;
 
         /// <summary>Tempo padrão que um trabalho pode ficar na fila antes de ser considerado travado.</summary>
-        public static readonly TimeSpan TempoFilaTravadaPadrao = TimeSpan.FromSeconds(60);
+        public static readonly TimeSpan TempoFilaTravadaPadrao = TimeSpan.FromSeconds(20);
 
         /// <summary>Verdadeiro se há trabalho na fila esperando para imprimir (não conta os já impressos ou sendo apagados).</summary>
         public static bool TemTrabalhoPendente(FotoImpressora foto) =>

@@ -47,11 +47,11 @@ public class AvaliadorImpressoraTests
 
     [Fact]
     public void TrabalhoRecente_NaoEhTravado() =>
-        Assert.Equal(ProblemaImpressora.Nenhum, A.Avaliar(Foto(0, 0, new TrabalhoNaFila(1, 0, Agora.AddSeconds(-30))), Agora));
+        Assert.Equal(ProblemaImpressora.Nenhum, A.Avaliar(Foto(0, 0, new TrabalhoNaFila(1, 0, Agora.AddSeconds(-10))), Agora));
 
     [Fact]
     public void TrabalhoAntigo_FilaTravada() =>
-        Assert.Equal(ProblemaImpressora.FilaTravada, A.Avaliar(Foto(0, 0, new TrabalhoNaFila(1, A.JobError, Agora.AddSeconds(-61))), Agora));
+        Assert.Equal(ProblemaImpressora.FilaTravada, A.Avaliar(Foto(0, 0, new TrabalhoNaFila(1, A.JobError, Agora.AddSeconds(-21))), Agora));
 
     [Theory]
     [InlineData(A.JobDeleting)]
@@ -69,12 +69,36 @@ public class VigiaImpressoraTests
         new() { Trabalhos = new[] { new TrabalhoNaFila(7, 0, T0.AddMinutes(-2)) } };
 
     private static readonly FotoImpressora Normal = new();
+
+    /// <summary>Tempos antigos (15 s / 30 s / 60 s), usados nos testes da ordem dos passos.</summary>
+    private static VigiaImpressora Lento(int maxReimpressoes = 2, int maxReiniciosPorHora = 3) => new()
+    {
+        TempoConfirmacao = TimeSpan.FromSeconds(15),
+        IntervaloEntreAcoes = TimeSpan.FromSeconds(30),
+        TempoFilaTravada = TimeSpan.FromSeconds(60),
+        MaxReimpressoes = maxReimpressoes,
+        MaxReiniciosPorHora = maxReiniciosPorHora
+    };
+
+    [Fact]
+    public void TemposPadrao_Rapidos_ChegaNoSpoolerEmPoucosSegundos()
+    {
+        // Impresso enviado agora: só conta como travado depois de 20 s na fila.
+        var vigia = new VigiaImpressora();
+        var foto = new FotoImpressora { Trabalhos = new[] { new TrabalhoNaFila(7, 0, T0) } };
+        Assert.Equal(ProblemaImpressora.Nenhum, vigia.Verificar(foto, T0.AddSeconds(15), true).Detectado);
+
+        Assert.Equal(AcaoRecuperacao.Nenhuma, vigia.Verificar(foto, T0.AddSeconds(20), true).Acao);
+        Assert.Equal(AcaoRecuperacao.Reimprimir, vigia.Verificar(foto, T0.AddSeconds(25), true).Acao);
+        Assert.Equal(AcaoRecuperacao.Reimprimir, vigia.Verificar(foto, T0.AddSeconds(35), true).Acao);
+        Assert.Equal(AcaoRecuperacao.ReiniciarSpooler, vigia.Verificar(foto, T0.AddSeconds(45), true).Acao);
+    }
     private static readonly FotoImpressora SemPapel = new() { Status = A.PrinterPaperOut };
 
     [Fact]
     public void ProblemaRapido_NaoAvisa()
     {
-        var vigia = new VigiaImpressora();
+        var vigia = Lento();
         var d = vigia.Verificar(SemPapel, T0, true);
         Assert.Equal(ProblemaImpressora.Nenhum, d.Aviso);
         Assert.Equal(ProblemaImpressora.SemPapel, d.Detectado);
@@ -86,7 +110,7 @@ public class VigiaImpressoraTests
     [Fact]
     public void SemPapel_AvisaSemMexerNoSpooler()
     {
-        var vigia = new VigiaImpressora();
+        var vigia = Lento();
         vigia.Verificar(SemPapel, T0, true);
         var d = vigia.Verificar(SemPapel, T0.AddSeconds(15), true);
         Assert.Equal(ProblemaImpressora.SemPapel, d.Aviso);
@@ -131,7 +155,7 @@ public class VigiaImpressoraTests
     [Fact]
     public void FilaTravada_Automatico_DepoisUsb_DepoisSuporte()
     {
-        var vigia = new VigiaImpressora();
+        var vigia = Lento();
         var t = AteOPedidoDeUsb(vigia);
 
         // Ninguém mexeu no cabo: continua pedindo até dar o tempo.
@@ -155,7 +179,7 @@ public class VigiaImpressoraTests
     [Fact]
     public void Usb_DetectaReconexao_EsperaEReimprime()
     {
-        var vigia = new VigiaImpressora();
+        var vigia = Lento();
         var t = AteOPedidoDeUsb(vigia);
 
         // Cabo tirado: a impressora aparece offline, mas o aviso continua sendo o da USB.
@@ -179,7 +203,7 @@ public class VigiaImpressoraTests
     [Fact]
     public void Usb_DesconectadaTempoDemais_MostraOffline()
     {
-        var vigia = new VigiaImpressora();
+        var vigia = Lento();
         var t = AteOPedidoDeUsb(vigia);
 
         vigia.Verificar(Desconectada, t.AddSeconds(5), true);
@@ -191,7 +215,7 @@ public class VigiaImpressoraTests
     [Fact]
     public void SpoolerParado_ReiniciaPedeUsbEReiniciaDeNovo()
     {
-        var vigia = new VigiaImpressora();
+        var vigia = Lento();
         var parado = new FotoImpressora { SpoolerRespondendo = false };
         vigia.Verificar(parado, T0, true);
         Assert.Equal(AcaoRecuperacao.ReiniciarSpooler, vigia.Verificar(parado, T0.AddSeconds(15), true).Acao);
@@ -209,7 +233,7 @@ public class VigiaImpressoraTests
     [Fact]
     public void DepoisDoReinicio_ImpressoReenviadoNaFila_ContinuaAguarde()
     {
-        var vigia = new VigiaImpressora { MaxReimpressoes = 0 };
+        var vigia = Lento(maxReimpressoes: 0);
         vigia.Verificar(Travada(), T0, true);
         Assert.Equal(AcaoRecuperacao.ReiniciarSpooler, vigia.Verificar(Travada(), T0.AddSeconds(15), true).Acao);
 
@@ -228,7 +252,7 @@ public class VigiaImpressoraTests
     [Fact]
     public void FilaVoltaAoNormal_ZeraReimpressoes()
     {
-        var vigia = new VigiaImpressora();
+        var vigia = Lento();
         vigia.Verificar(Travada(), T0, true);
         Assert.Equal(AcaoRecuperacao.Reimprimir, vigia.Verificar(Travada(), T0.AddSeconds(15), true).Acao);
 
@@ -242,7 +266,7 @@ public class VigiaImpressoraTests
     [Fact]
     public void LimiteDeReiniciosLiberaDepoisDeUmaHora()
     {
-        var vigia = new VigiaImpressora { MaxReimpressoes = 0, MaxReiniciosPorHora = 1 };
+        var vigia = Lento(maxReimpressoes: 0, maxReiniciosPorHora: 1);
         var parado = new FotoImpressora { SpoolerRespondendo = false };
         vigia.Verificar(parado, T0, true);
         Assert.Equal(AcaoRecuperacao.ReiniciarSpooler, vigia.Verificar(parado, T0.AddSeconds(15), true).Acao);
@@ -260,7 +284,7 @@ public class VigiaImpressoraTests
     [Fact]
     public void DestravarDesligado_SoAvisa()
     {
-        var vigia = new VigiaImpressora();
+        var vigia = Lento();
         vigia.Verificar(Travada(), T0, false);
         var d = vigia.Verificar(Travada(), T0.AddSeconds(15), false);
         Assert.Equal(AcaoRecuperacao.Nenhuma, d.Acao);
