@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.ServiceProcess;
 using System.Text.RegularExpressions;
@@ -34,6 +34,33 @@ namespace OpenVSPE.Setup
             if (!achou.Success) return;
             lblVersao.Text = "Versão " + achou.Groups[1].Value;
             bordaVersao.Visibility = Visibility.Visible;
+        }
+
+        // Atualização automática: sem janela, sem perguntas (o VSPE antigo não é mexido).
+        // Roda como SYSTEM, então não abre a tela aqui (o atualizar-openvspe.ps1 abre na sessão do usuário).
+        private bool _silencioso;
+        private string? _logSilencioso;
+
+        public int InstalarSilencioso(string? arquivoLog)
+        {
+            _silencioso = true;
+            _logSilencioso = arquivoLog;
+            try
+            {
+                PerformInstallation(removerVspAntigo: false);
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Registrar("ERRO: " + ex.Message);
+                return 1;
+            }
+        }
+
+        private void Registrar(string texto)
+        {
+            if (string.IsNullOrEmpty(_logSilencioso)) return;
+            try { File.AppendAllText(_logSilencioso, $"[{DateTime.Now:HH:mm:ss}] {texto}{Environment.NewLine}"); } catch { }
         }
 
         private void MostrarProgresso()
@@ -99,6 +126,7 @@ namespace OpenVSPE.Setup
             // Tira o vigia agendado antes de fechar, senão ele reabre o programa no meio da remoção.
             UpdateUI("Removendo tarefas agendadas...", 5);
             RemoverTarefasAgendadas();
+            ExecuteCommand("schtasks.exe", "/delete /tn \"\\OpenVSPE\\Atualizar\" /f");
 
             UpdateUI("Fechando o OpenVSPE...", 10);
             StopExistingProcesses();
@@ -120,6 +148,11 @@ namespace OpenVSPE.Setup
             string dados = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "OpenVSPE");
             if (apagarCanais && Directory.Exists(dados))
                 Directory.Delete(dados, true);
+
+            // Versões baixadas pela atualização automática.
+            string atualizacao = Path.Combine(dados, "atualizacao");
+            if (Directory.Exists(atualizacao))
+                try { Directory.Delete(atualizacao, true); } catch { }
 
             UpdateUI("Concluído!", 100);
         }
@@ -220,13 +253,19 @@ namespace OpenVSPE.Setup
             ConfigureFirewall();
 
             UpdateUI("Criando atalhos...", 92);
-            CreateShortcut();
+            if (_silencioso)
+                AtualizarAtalhosDosUsuarios();
+            else
+                CreateShortcut();
 
             UpdateUI("Configurando vigia e destravamento da impressora...", 95);
             ConfigurarTarefasAgendadas();
 
-            UpdateUI("Abrindo OpenVSPE...", 98);
-            LaunchApp();
+            if (!_silencioso)
+            {
+                UpdateUI("Abrindo OpenVSPE...", 98);
+                LaunchApp();
+            }
 
             UpdateUI("Concluído!", 100);
         }
@@ -266,6 +305,12 @@ namespace OpenVSPE.Setup
 
         private void UpdateUI(string status, double progress)
         {
+            if (_silencioso)
+            {
+                Registrar(status);
+                return;
+            }
+
             Dispatcher.Invoke(() =>
             {
                 lblSubStatus.Text = status;
@@ -476,6 +521,8 @@ namespace OpenVSPE.Setup
             ExecuteCommand("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\" -PastaInstalacao \"{_targetDir}\"");
         }
 
+        // \OpenVSPE\Atualizar não sai aqui: na atualização automática é ela que está rodando o instalador.
+        // O tarefas-openvspe.ps1 atualiza ela no lugar; só a desinstalação apaga.
         private void RemoverTarefasAgendadas()
         {
             ExecuteCommand("schtasks.exe", "/delete /tn \"\\OpenVSPE\\Vigia\" /f");
@@ -522,6 +569,58 @@ namespace OpenVSPE.Setup
 
             // 3. Apaga o atalho "Reabrir OpenVSPE" das versões 2.0.8 e 2.0.9: o vigia já reabre o programa sozinho
             try { File.Delete(Path.Combine(desktop, "Reabrir OpenVSPE.lnk")); } catch { }
+        }
+
+        // Na atualização automática (SYSTEM) a Área de trabalho e a Inicialização são as do SYSTEM, não as do cliente.
+        // O exe da tela muda de nome a cada versão: corrige os atalhos OpenVSPE.lnk que já existem nos perfis.
+        private void AtualizarAtalhosDosUsuarios()
+        {
+            string uiDir = Path.Combine(_targetDir, "ui");
+            string? exe = Directory.GetFiles(uiDir, "OpenVSPE_V*.exe").OrderByDescending(f => f).FirstOrDefault();
+            if (exe == null) return;
+            string icone = Path.Combine(uiDir, "app.ico") + ",0";
+
+            var perfis = new List<string>();
+            try
+            {
+                using var lista = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList");
+                foreach (var sid in lista?.GetSubKeyNames() ?? Array.Empty<string>())
+                {
+                    using var perfil = lista!.OpenSubKey(sid);
+                    if (perfil?.GetValue("ProfileImagePath") is string caminho)
+                        perfis.Add(Environment.ExpandEnvironmentVariables(caminho));
+                }
+            }
+            catch { }
+            string? publico = Environment.GetEnvironmentVariable("PUBLIC");
+            if (!string.IsNullOrEmpty(publico)) perfis.Add(publico);
+
+            var atalhos = new List<string>();
+            foreach (var perfil in perfis.Distinct(StringComparer.OrdinalIgnoreCase).Where(Directory.Exists))
+            {
+                atalhos.Add(Path.Combine(perfil, "Desktop", "OpenVSPE.lnk"));
+                atalhos.Add(Path.Combine(perfil, @"AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup", "OpenVSPE.lnk"));
+                // Área de trabalho levada para o OneDrive.
+                try { atalhos.AddRange(Directory.GetDirectories(perfil, "OneDrive*").Select(d => Path.Combine(d, "Desktop", "OpenVSPE.lnk"))); } catch { }
+            }
+
+            var shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+            foreach (var atalho in atalhos.Where(File.Exists))
+            {
+                try
+                {
+                    dynamic lnk = ((dynamic)shell).CreateShortcut(atalho);
+                    lnk.TargetPath = exe;
+                    lnk.WorkingDirectory = uiDir;
+                    lnk.IconLocation = icone;
+                    lnk.Save();
+                    Registrar("Atalho corrigido: " + atalho);
+                }
+                catch (Exception ex)
+                {
+                    Registrar($"Não deu para corrigir o atalho {atalho}: {ex.Message}");
+                }
+            }
         }
 
         private void ExecuteCommand(string fileName, string args)
