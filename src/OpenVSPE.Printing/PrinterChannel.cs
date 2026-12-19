@@ -436,8 +436,10 @@ namespace OpenVSPE.Printing
                 }
                 else if (decisao.Aviso == ProblemaImpressora.ReconectarUsb)
                 {
-                    _log.Aviso($"Impressora '{nome}': destravar sozinho não resolveu. Pedindo na tela para tirar e colocar o cabo USB.", Config.Nome);
-                    Eventos.Registrar($"Destravar sozinho não resolveu. Pedindo para tirar e colocar o cabo USB de {nome}.");
+                    _log.Aviso($"Impressora '{nome}': destravar sozinho não resolveu. A fila não será mais limpa. " +
+                               "Aviso fixo na tela: tirar e colocar o cabo USB e, se não voltar, chamar o suporte.", Config.Nome);
+                    Eventos.Registrar($"Continua travada depois de limpar a fila. Não vou limpar de novo. " +
+                                      $"Pedindo para tirar e colocar o cabo USB de {nome} e chamar o suporte se não voltar.");
                 }
                 else if (decisao.Aviso == ProblemaImpressora.Destravando)
                 {
@@ -470,6 +472,10 @@ namespace OpenVSPE.Printing
 
                 case AcaoRecuperacao.ReiniciarSpooler:
                     ReiniciarSpoolerEReenviar(nome, decisao.Detectado, ids);
+                    break;
+
+                case AcaoRecuperacao.EnviarTeste:
+                    EnviarTesteDeVerificacao(nome);
                     break;
             }
         }
@@ -526,6 +532,25 @@ namespace OpenVSPE.Printing
             if (reenviados > 0 || perdidos > 0)
                 _log.Aviso($"Reenviado(s) {reenviados} impresso(s) que estavam na fila." +
                            (perdidos > 0 ? $" {perdidos} trabalho(s) não puderam ser reenviados (já reenviados antes ou de outro programa)." : ""), Config.Nome);
+        }
+
+        /// <summary>
+        /// Depois de limpar a fila: manda um trabalho que não gasta papel (ESC @ só reinicia a impressora)
+        /// para ver se ele sai da fila antes de dizer que destravou.
+        /// </summary>
+        private void EnviarTesteDeVerificacao(string nome)
+        {
+            try
+            {
+                RawPrinterHelper.EnviarRaw(nome, new byte[] { 0x1B, 0x40 }, "OpenVSPE teste de verificacao");
+                _log.Info($"Fila limpa em '{nome}'. Teste de verificação enviado (sem papel).", Config.Nome);
+                Eventos.Registrar("Fila limpa. Mandei um teste (sem gastar papel) para ver se a impressora voltou.");
+            }
+            catch (Exception ex)
+            {
+                _log.Erro($"Falha ao enviar o teste de verificação para '{nome}': {ex.Message}", Config.Nome);
+                Eventos.Registrar($"Não consegui mandar o teste para {nome}: {ex.Message}");
+            }
         }
 
         /// <summary>Segura um impresso novo enquanto o Spooler está sendo reiniciado (até 2 minutos).</summary>
