@@ -114,3 +114,9 @@ Tentar 'alerta-impressora' {
     $w.Mostrar('PRN EPSON : 9100', $p, 'EPSON TM-T20')
     Janela 'form-alerta-impressora' $w 504
 }
+Tentar 'alerta-usb' {
+    $w = [Activator]::CreateInstance($asm.GetType('OpenVSPE.UI.AlertaImpressoraWindow'))
+    $p = [Enum]::Parse($core.GetType('OpenVSPE.Core.Impressora.ProblemaImpressora'), 'ReconectarUsb')
+    $w.Mostrar('PRN EPSON : 9100', $p, 'EPSON TM-T20X Receipt')
+    Janela 'form-alerta-usb' $w 504
+}

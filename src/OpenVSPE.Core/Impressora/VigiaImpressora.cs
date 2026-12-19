@@ -35,8 +35,8 @@ namespace OpenVSPE.Core.Impressora
         private DateTime? _reconectouEm;
         private int _passoUsb;
 
-        public TimeSpan TempoConfirmacao { get; init; } = TimeSpan.FromSeconds(15);
-        public TimeSpan IntervaloEntreAcoes { get; init; } = TimeSpan.FromSeconds(30);
+        public TimeSpan TempoConfirmacao { get; init; } = TimeSpan.FromSeconds(5);
+        public TimeSpan IntervaloEntreAcoes { get; init; } = TimeSpan.FromSeconds(10);
         public TimeSpan TempoFilaTravada { get; init; } = AvaliadorImpressora.TempoFilaTravadaPadrao;
         public int MaxReimpressoes { get; init; } = 2;
         public int MaxReiniciosPorHora { get; init; } = 3;

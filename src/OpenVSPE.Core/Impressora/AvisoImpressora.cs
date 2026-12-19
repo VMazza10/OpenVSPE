@@ -56,7 +56,7 @@ namespace OpenVSPE.Core.Impressora
             ProblemaImpressora.FilaTravada => "Já tentei de tudo. Tire o cabo USB da impressora, espere 5 segundos e coloque de novo. Se não imprimir, chame o suporte.",
             ProblemaImpressora.SpoolerParado => "Tire o cabo USB da impressora, espere 5 segundos e coloque de novo. Se não imprimir, chame o suporte.",
             ProblemaImpressora.Destravando => "Não precisa fazer nada. Os impressos não serão perdidos.",
-            ProblemaImpressora.ReconectarUsb => "Tire o cabo USB da impressora, espere 5 segundos e coloque de novo.",
+            ProblemaImpressora.ReconectarUsb => "Tire o cabo USB da impressora, espere 5 segundos e coloque de novo. Se não imprimir, chame o suporte.",
             _ => string.Empty
         };
 
