@@ -17,7 +17,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     env:
-      PASTA: C:\Program Files\OpenVSPE
+      # O instalador é 32 bits (win-x86): instala em Program Files (x86).
+      PASTA: C:\Program Files (x86)\OpenVSPE
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
