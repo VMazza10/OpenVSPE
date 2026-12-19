@@ -44,6 +44,9 @@ namespace OpenVSPE.Printing
         /// </summary>
         public ProblemaImpressora Problema { get; private set; } = ProblemaImpressora.Nenhum;
 
+        /// <summary>Últimos passos do vigia (destravar, reimprimir, Spooler), mostrados no log da tela.</summary>
+        public HistoricoEventosImpressora Eventos { get; } = new();
+
         /// <param name="destravarSozinho">Lida a cada verificação: se pode reimprimir e reiniciar o Spooler sozinho.</param>
         public PrinterChannel(ChannelConfig config, LogManager log, Func<bool>? destravarSozinho = null)
         {
@@ -417,17 +420,35 @@ namespace OpenVSPE.Printing
 
             if (decisao.Aviso != Problema)
             {
+                var anterior = Problema;
                 if (decisao.Aviso == ProblemaImpressora.Nenhum)
+                {
                     _log.Info($"Impressora '{nome}' voltou ao normal.", Config.Nome);
+                    Eventos.Registrar(anterior is ProblemaImpressora.Destravando or ProblemaImpressora.ReconectarUsb
+                        ? $"Impressão destravada. {nome} voltou ao normal."
+                        : $"{nome} voltou ao normal.");
+                }
                 else if (_vigiaImpressora.Desistiu)
+                {
                     _log.Erro($"Impressora '{nome}': {Descrever(decisao.Aviso)}. Não foi possível destravar sozinho " +
                               $"({_vigiaImpressora.ReiniciosNaUltimaHora} reinício(s) do Spooler na última hora). Aviso mostrado na tela.", Config.Nome);
+                    Eventos.Registrar($"Não consegui destravar {nome} ({Descrever(decisao.Aviso).ToLowerInvariant()}). Chame o suporte.");
+                }
                 else if (decisao.Aviso == ProblemaImpressora.ReconectarUsb)
+                {
                     _log.Aviso($"Impressora '{nome}': destravar sozinho não resolveu. Pedindo na tela para tirar e colocar o cabo USB.", Config.Nome);
+                    Eventos.Registrar($"Destravar sozinho não resolveu. Pedindo para tirar e colocar o cabo USB de {nome}.");
+                }
                 else if (decisao.Aviso == ProblemaImpressora.Destravando)
+                {
                     _log.Aviso($"Impressora '{nome}': {Descrever(decisao.Detectado)}. Tentando destravar sozinho (aviso \"Aguarde\" na tela).", Config.Nome);
+                    Eventos.Registrar($"{Descrever(decisao.Detectado)} em {nome}. Tentando destravar sozinho.");
+                }
                 else
+                {
                     _log.Aviso($"Impressora '{nome}': {Descrever(decisao.Aviso)}. Aviso mostrado na tela.", Config.Nome);
+                    Eventos.Registrar($"{Descrever(decisao.Aviso)} ({nome}).");
+                }
                 Problema = decisao.Aviso;
             }
 
@@ -436,6 +457,9 @@ namespace OpenVSPE.Printing
             {
                 case AcaoRecuperacao.Reimprimir:
                     var aceitos = SpoolerWin32.Reimprimir(nome, ids);
+                    Eventos.Registrar(aceitos > 0
+                        ? $"Mandei imprimir de novo ({aceitos} impresso(s) na fila)."
+                        : "Tentei mandar imprimir de novo, mas o Windows não aceitou.");
                     if (_vigiaImpressora.NaFaseUsb)
                         _log.Aviso($"Fila travada em '{nome}' ({ids.Count} trabalho(s)). Mandando reimprimir depois do pedido " +
                                    $"de reconectar a USB ({aceitos} aceito(s)).", Config.Nome);
@@ -455,6 +479,8 @@ namespace OpenVSPE.Printing
             _log.Aviso($"{Descrever(motivo)} em '{nome}'. Reiniciando o Spooler do Windows " +
                        $"(reinício {_vigiaImpressora.ReiniciosNaUltimaHora}/{_vigiaImpressora.MaxReiniciosPorHora} na última hora)...", Config.Nome);
 
+            Eventos.Registrar("Reiniciando o Spooler do Windows...");
+
             bool ok;
             string detalhe;
             _reiniciandoSpooler = true;
@@ -470,6 +496,7 @@ namespace OpenVSPE.Printing
             if (!ok)
             {
                 _log.Erro($"Não foi possível reiniciar o Spooler: {detalhe}", Config.Nome);
+                Eventos.Registrar($"Não foi possível reiniciar o Spooler: {detalhe}");
                 return;
             }
 
@@ -493,6 +520,9 @@ namespace OpenVSPE.Printing
             }
 
             var perdidos = idsNaFila.Count - reenviados;
+            Eventos.Registrar(reenviados > 0
+                ? $"Spooler reiniciado. Reenviei {reenviados} impresso(s)."
+                : "Spooler reiniciado.");
             if (reenviados > 0 || perdidos > 0)
                 _log.Aviso($"Reenviado(s) {reenviados} impresso(s) que estavam na fila." +
                            (perdidos > 0 ? $" {perdidos} trabalho(s) não puderam ser reenviados (já reenviados antes ou de outro programa)." : ""), Config.Nome);

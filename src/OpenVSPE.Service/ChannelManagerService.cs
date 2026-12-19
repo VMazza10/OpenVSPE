@@ -51,7 +51,8 @@ namespace OpenVSPE.Service
                             Status = canal.Status, 
                             Erro = canal.UltimoErro, 
                             Conexoes = canal.ConexoesAtivas,
-                            Impressora = canal is PrinterChannel impressora ? impressora.Problema : default
+                            Impressora = canal is PrinterChannel impressora ? impressora.Problema : default,
+                            EventosImpressora = canal is PrinterChannel comEventos ? comEventos.Eventos.Listar() : null
                         };
                     }
                     else

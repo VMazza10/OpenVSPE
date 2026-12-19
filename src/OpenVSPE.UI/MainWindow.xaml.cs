@@ -38,6 +38,7 @@ namespace OpenVSPE.UI
 
         // Aviso de problema na impressora (offline, sem papel, erro, fila travada)
         private readonly AvisoImpressora _avisoImpressora = new();
+        private readonly LeitorEventosImpressora _eventosImpressora = new();
         private AlertaImpressoraWindow? _alertaImpressora;
 
         public MainWindow()
@@ -356,6 +357,7 @@ namespace OpenVSPE.UI
                 var statuses = JsonSerializer.Deserialize<Dictionary<string, ChannelStatusInfo>>(json);
                 if (statuses == null) return;
 
+                MostrarEventosImpressora(statuses);
                 AtualizarAvisoImpressora(statuses);
 
                 foreach (var item in _canalItems)
@@ -740,9 +742,11 @@ namespace OpenVSPE.UI
 
         // ===== LOG =====
 
-        private void AdicionarLog(string msg)
+        private void AdicionarLog(string msg) => AdicionarLog(msg, DateTime.Now);
+
+        private void AdicionarLog(string msg, DateTime hora)
         {
-            var ts = DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss");
+            var ts = hora.ToString("dd/MM/yyyy HH:mm:ss");
             txtLog.AppendText($"({ts}) {msg}\n");
             txtLog.ScrollToEnd();
         }
@@ -820,6 +824,19 @@ namespace OpenVSPE.UI
 
         // ===== AVISO DE PROBLEMA NA IMPRESSORA =====
 
+        /// <summary>Mostra no log os passos que o motor fez sozinho (reimprimir, Spooler, destravou ou não).</summary>
+        private void MostrarEventosImpressora(Dictionary<string, ChannelStatusInfo> statuses)
+        {
+            foreach (var (id, info) in statuses)
+            {
+                if (info.EventosImpressora is null)
+                    continue;
+
+                foreach (var evento in _eventosImpressora.Novos(id, info.EventosImpressora, DateTime.Now))
+                    AdicionarLog(evento.Texto, evento.Hora);
+            }
+        }
+
         private void AtualizarAvisoImpressora(Dictionary<string, ChannelStatusInfo> statuses)
         {
             var problemas = new Dictionary<string, ProblemaImpressora>();
@@ -841,7 +858,7 @@ namespace OpenVSPE.UI
                     var alerta = _alertaImpressora;
                     _alertaImpressora = null;
                     alerta.Close();
-                    AdicionarLog("Impressora voltou ao normal. Aviso fechado.");
+                    AdicionarLog("Aviso da impressora fechado.");
                 }
                 return;
             }
