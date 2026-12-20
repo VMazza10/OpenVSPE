@@ -60,6 +60,7 @@ jobs:
           }
           $xml = [xml](schtasks /query /tn '\OpenVSPE\Atualizar' /xml | Out-String)
           if (-not $xml.Task.Triggers.BootTrigger) { throw 'A tarefa Atualizar não roda quando o computador liga.' }
+          if (-not $xml.Task.Triggers.LogonTrigger) { throw 'A tarefa Atualizar não roda no logon (Inicialização rápida).' }
           if ($xml.Task.Principals.Principal.UserId -ne 'S-1-5-18') { throw 'A tarefa Atualizar não roda como SYSTEM.' }
           # Atalho do cliente apontando para o exe da 9.0.1 (o atualizador tem que corrigir).
           $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:PUBLIC\Desktop\OpenVSPE.lnk")

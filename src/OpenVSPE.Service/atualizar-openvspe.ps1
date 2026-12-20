@@ -1,6 +1,6 @@
 ﻿# ===================================================================
 # OpenVSPE - Atualização automática pelas Releases do GitHub.
-# Roda como SYSTEM pela tarefa \OpenVSPE\Atualizar, quando o computador liga.
+# Roda como SYSTEM pela tarefa \OpenVSPE\Atualizar, quando o computador liga (boot ou logon).
 #
 # Para não travar o cliente no meio da operação, só instala logo depois de o
 # Windows ligar (até -MinutosAposLigar minutos). Fora disso, só baixa e deixa
@@ -67,10 +67,14 @@ function Versao-Instalada {
     return $versoes | Sort-Object -Descending | Select-Object -First 1
 }
 
+# "Acabou de ligar" = Windows ligou há pouco OU o usuário acabou de entrar (explorer recém-aberto).
+# Com a Inicialização rápida do Windows, desligar e ligar não reinicia o LastBootUpTime, só o logon.
 function Logo-Apos-Ligar {
     if ($Agora) { return $true }
-    $ligou = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
-    return ((Get-Date) - $ligou).TotalMinutes -le $MinutosAposLigar
+    $inicio = @((Get-CimInstance Win32_OperatingSystem).LastBootUpTime)
+    $inicio += Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" -ErrorAction SilentlyContinue | ForEach-Object { $_.CreationDate }
+    $maisRecente = $inicio | Where-Object { $_ } | Sort-Object -Descending | Select-Object -First 1
+    return ((Get-Date) - $maisRecente).TotalMinutes -le $MinutosAposLigar
 }
 
 # No boot a rede pode demorar a subir: tenta por até 3 minutos.

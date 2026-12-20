@@ -145,6 +145,11 @@ $xmlAtualizar = @"
       <Enabled>true</Enabled>
       <Delay>PT30S</Delay>
     </BootTrigger>
+    <!-- Com a Inicialização rápida do Windows, desligar e ligar não é um boot de verdade: vale o logon. -->
+    <LogonTrigger>
+      <Enabled>true</Enabled>
+      <Delay>PT30S</Delay>
+    </LogonTrigger>
   </Triggers>
   <Principals>
     <Principal id="Author">
