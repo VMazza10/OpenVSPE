@@ -36,8 +36,10 @@ namespace OpenVSPE.Setup
             bordaVersao.Visibility = Visibility.Visible;
         }
 
-        // Atualização automática: sem janela, sem perguntas (o VSPE antigo não é mexido).
-        // Roda como SYSTEM, então não abre a tela aqui (o atualizar-openvspe.ps1 abre na sessão do usuário).
+        // Modo silencioso: sem janela, sem perguntas (o VSPE antigo não é mexido).
+        // A atualização automática saiu na 2.0.34, mas o modo fica: é por ele que um PC na 2.0.33
+        // recebe esta versão (a última automática), que apaga a tarefa \OpenVSPE\Atualizar.
+        // Roda como SYSTEM, então não abre a tela aqui (o script da 2.0.33 abre na sessão do usuário).
         private bool _silencioso;
         private string? _logSilencioso;
 
@@ -226,6 +228,14 @@ namespace OpenVSPE.Setup
             Directory.CreateDirectory(Path.Combine(_targetDir, "config"));
             Directory.CreateDirectory(Path.Combine(_targetDir, "logs"));
             GuardarVspeAntigo(vspeAntigo);
+
+            // Versões baixadas pela atualização automática da 2.0.33 (que saiu). No modo silencioso
+            // o próprio instalador está rodando de lá, e o script da 2.0.33 apaga a pasta no fim.
+            if (!_silencioso)
+            {
+                string atualizacao = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "OpenVSPE", "atualizacao");
+                try { if (Directory.Exists(atualizacao)) Directory.Delete(atualizacao, true); } catch { }
+            }
 
             UpdateUI("Copiando arquivos do programa...", 40);
             string sourceDir = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule?.FileName) ?? "";
@@ -598,8 +608,8 @@ namespace OpenVSPE.Setup
             ExecuteCommand("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\" -PastaInstalacao \"{_targetDir}\"");
         }
 
-        // \OpenVSPE\Atualizar não sai aqui: na atualização automática é ela que está rodando o instalador.
-        // O tarefas-openvspe.ps1 atualiza ela no lugar; só a desinstalação apaga.
+        // \OpenVSPE\Atualizar (2.0.33) é apagada pelo tarefas-openvspe.ps1, no fim da instalação:
+        // num PC na 2.0.33 é ela que está rodando este instalador.
         private void RemoverTarefasAgendadas()
         {
             ExecuteCommand("schtasks.exe", "/delete /tn \"\\OpenVSPE\\Vigia\" /f");

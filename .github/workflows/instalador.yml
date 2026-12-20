@@ -1,0 +1,108 @@
+name: Instalador
+
+# Testa num Windows limpo a saída da atualização automática (2.0.34):
+# um PC na 2.0.33 recebe esta versão pela própria tarefa \OpenVSPE\Atualizar uma última vez,
+# e depois a tarefa não existe mais. Também confere a instalação normal por cima.
+on:
+  pull_request:
+    paths:
+      - 'src/OpenVSPE.Setup/**'
+      - 'src/OpenVSPE.Service/*.ps1'
+      - 'src/OpenVSPE.Service/OpenVSPE.Service.csproj'
+      - 'scripts/build.ps1'
+      - '.github/workflows/instalador.yml'
+  workflow_dispatch:
+
+jobs:
+  instalador:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      # O instalador é 32 bits (win-x86): instala em Program Files (x86).
+      PASTA: C:\Program Files (x86)\OpenVSPE
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Gerar o pacote desta versão
+        id: versao
+        shell: pwsh
+        run: |
+          $xml = [xml](Get-Content src/OpenVSPE.UI/OpenVSPE.UI.csproj -Encoding UTF8)
+          $v = $xml.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1 -ExpandProperty Version
+          ./scripts/build.ps1 -Versao $v | Out-Null
+          foreach ($f in "OpenVSPE_V$v.exe", "ui/OpenVSPE_V$v.exe", 'service/OpenVSPE.Service.exe') {
+            if (-not (Test-Path "build/releases/DEPLOY/$f")) { throw "$f não foi gerado." }
+          }
+          if (Test-Path build/releases/DEPLOY/service/atualizar-openvspe.ps1) { throw 'O script de atualização automática ainda está no pacote.' }
+          New-Item -ItemType Directory -Path pacotes -Force | Out-Null
+          Compress-Archive -Path build/releases/DEPLOY/* -DestinationPath "pacotes/OpenVSPE_V$v.zip"
+          "versao=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Instalar a 2.0.33 publicada (com a atualização automática)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release download v2.0.33 --repo $env:GITHUB_REPOSITORY --pattern 'OpenVSPE_V2.0.33.zip' --dir antiga
+          Expand-Archive antiga/OpenVSPE_V2.0.33.zip -DestinationPath antiga/inst
+          $p = Start-Process -FilePath 'antiga\inst\OpenVSPE_V2.0.33.exe' -ArgumentList '--silencioso', '--log', "`"$PWD\antiga.log`"" -PassThru -Wait
+          Get-Content antiga.log
+          if ($p.ExitCode -ne 0) { throw "Instalador 2.0.33 saiu com código $($p.ExitCode)" }
+          schtasks /query /tn '\OpenVSPE\Atualizar' | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'A 2.0.33 devia ter criado a tarefa Atualizar.' }
+          $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:PUBLIC\Desktop\OpenVSPE.lnk")
+          $s.TargetPath = "$env:PASTA\ui\OpenVSPE_V2.0.33.exe"; $s.Arguments = '--mostrar'; $s.Save()
+
+      - name: A tarefa da 2.0.33 instala esta versão uma última vez
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v = '${{ steps.versao.outputs.versao }}'
+          $zip = "$PWD\pacotes\OpenVSPE_V$v.zip"
+          # A mesma tarefa, só que instalando o zip local agora (em vez de esperar o boot e a Release).
+          $xml = schtasks /query /tn '\OpenVSPE\Atualizar' /xml | Out-String
+          $xml = $xml -replace '(atualizar-openvspe\.ps1&quot;|atualizar-openvspe\.ps1")', "`$1 -Pacote &quot;$zip&quot; -Agora"
+          $xml | Out-File -FilePath tarefa.xml -Encoding Unicode
+          schtasks /create /tn '\OpenVSPE\Atualizar' /xml tarefa.xml /ru SYSTEM /f
+          if ($LASTEXITCODE -ne 0) { throw 'Não deu para ajustar a tarefa.' }
+          schtasks /run /tn '\OpenVSPE\Atualizar'
+          $log = "$env:ProgramData\OpenVSPE\atualizacao\atualizacao.log"
+          $prazo = (Get-Date).AddMinutes(10)
+          do {
+            Start-Sleep -Seconds 10
+            $texto = if (Test-Path $log) { Get-Content $log -Raw -Encoding UTF8 } else { '' }
+          } until ($texto -match 'OpenVSPE aberto|logado|Falha ao instalar|Erro:' -or (Get-Date) -gt $prazo)
+          # Texto sem acento nas comparações: o PowerShell 5.1 lê este passo sem BOM.
+          Start-Sleep -Seconds 5
+          Get-Content $log -Encoding UTF8
+          Get-Process -Name 'OpenVSPE*' -ErrorAction SilentlyContinue | Stop-Process -Force
+          if ($texto -notmatch "$([regex]::Escape($v)) instalada") { throw "A tarefa não terminou de instalar a $v." }
+          if (-not (Test-Path "$env:PASTA\ui\OpenVSPE_V$v.exe")) { throw "A $v não foi instalada." }
+          if (Test-Path "$env:PASTA\ui\OpenVSPE_V2.0.33.exe") { throw 'O exe da 2.0.33 ficou para trás.' }
+          if (Test-Path "$env:PASTA\service\atualizar-openvspe.ps1") { throw 'O script de atualização automática ficou.' }
+          cmd /c "schtasks /query /tn \OpenVSPE\Atualizar >nul 2>&1"
+          if ($LASTEXITCODE -eq 0) { throw 'A tarefa Atualizar ainda existe.' }
+          foreach ($t in 'Vigia', 'ReiniciarSpooler') {
+            schtasks /query /tn "\OpenVSPE\$t" | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Tarefa \OpenVSPE\$t sumiu." }
+          }
+          $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:PUBLIC\Desktop\OpenVSPE.lnk")
+          if ($s.TargetPath -notlike "*OpenVSPE_V$v.exe") { throw "Atalho não foi corrigido: $($s.TargetPath)" }
+          exit 0
+
+      - name: Instalar de novo por cima (como o técnico faz à mão)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v = '${{ steps.versao.outputs.versao }}'
+          Expand-Archive "pacotes/OpenVSPE_V$v.zip" -DestinationPath nova
+          $p = Start-Process -FilePath "nova\OpenVSPE_V$v.exe" -ArgumentList '--silencioso', '--log', "`"$PWD\nova.log`"" -PassThru -Wait
+          Get-Content nova.log
+          if ($p.ExitCode -ne 0) { throw "Instalador saiu com código $($p.ExitCode)" }
+          if (-not (Test-Path "$env:PASTA\ui\OpenVSPE_V$v.exe")) { throw "A $v não foi instalada." }
+          cmd /c "schtasks /query /tn \OpenVSPE\Atualizar >nul 2>&1"
+          if ($LASTEXITCODE -eq 0) { throw 'A tarefa Atualizar voltou.' }
+          exit 0
