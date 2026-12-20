@@ -119,6 +119,50 @@ namespace OpenVSPE.Core.Configuration
         }
 
         /// <summary>
+        /// Lê os canais de um .vspe do VSPE antigo e valida os conflitos.
+        /// </summary>
+        public static List<ChannelConfig> LerCanaisVspe(byte[] dados)
+        {
+            var canais = ArquivoVspe.LerCanais(dados);
+            if (canais.Count == 0)
+                throw new InvalidDataException("O arquivo do VSPE não tem nenhum canal de rede (TcpServer).");
+
+            var erros = ValidarConflitos(new AppConfig { Canais = canais });
+            if (erros.Count > 0)
+                throw new InvalidDataException(string.Join(Environment.NewLine, erros));
+
+            return canais;
+        }
+
+        /// <summary>
+        /// Lê os canais de um arquivo: .vspe do VSPE antigo ou .json exportado pelo OpenVSPE.
+        /// </summary>
+        public static List<ChannelConfig> LerCanaisDoArquivo(string caminho)
+        {
+            return Path.GetExtension(caminho).Equals(ArquivoVspe.Extensao, StringComparison.OrdinalIgnoreCase)
+                ? LerCanaisVspe(File.ReadAllBytes(caminho))
+                : LerCanaisExportados(File.ReadAllText(caminho));
+        }
+
+        /// <summary>
+        /// Traz os canais do VSPE antigo quando o OpenVSPE ainda não tem nenhum canal (o instalador chama na primeira abertura).
+        /// Nunca troca canais já cadastrados. Devolve quantos canais entraram.
+        /// </summary>
+        public int ImportarVspeSeNaoTemCanais(string caminhoVspe)
+        {
+            lock (_lock)
+            {
+                var config = Carregar();
+                if (config.Canais.Count > 0 || !File.Exists(caminhoVspe))
+                    return 0;
+
+                config.Canais = LerCanaisVspe(File.ReadAllBytes(caminhoVspe));
+                Salvar(config);
+                return config.Canais.Count;
+            }
+        }
+
+        /// <summary>
         /// Valida se há conflito de portas TCP entre os canais.
         /// Retorna lista de erros encontrados.
         /// </summary>

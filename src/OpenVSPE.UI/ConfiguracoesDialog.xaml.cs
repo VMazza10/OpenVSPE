@@ -16,6 +16,7 @@ namespace OpenVSPE.UI
     public partial class ConfiguracoesDialog : Window
     {
         private const string FiltroJson = "Arquivos JSON (*.json)|*.json";
+        private const string FiltroImportar = "Canais do OpenVSPE ou do VSPE antigo (*.json;*.vspe)|*.json;*.vspe|Arquivos JSON (*.json)|*.json|VSPE antigo (*.vspe)|*.vspe";
         private readonly AppConfig _config;
         private readonly ConfigManager _configManager;
         private readonly string? _atalhoInicializar;
@@ -269,11 +270,11 @@ namespace OpenVSPE.UI
         {
             try
             {
-                var arquivo = new OpenFileDialog { Filter = FiltroJson };
+                var arquivo = new OpenFileDialog { Filter = FiltroImportar };
                 if (arquivo.ShowDialog(this) != true)
                     return;
 
-                var canais = ConfigManager.LerCanaisExportados(File.ReadAllText(arquivo.FileName));
+                var canais = ConfigManager.LerCanaisDoArquivo(arquivo.FileName);
                 var canaisAnteriores = _config.Canais;
                 if (!AvisoWindow.Confirmar(this, "Importar canais",
                         $"Trocar os {canaisAnteriores.Count} canais atuais pelos {canais.Count} do arquivo?",

@@ -43,6 +43,12 @@ namespace OpenVSPE.Core
         /// <summary>Abre uma cópia só para pedir à tela aberta que feche (ver <see cref="EventoFecharTela"/>).</summary>
         public const string ArgumentoSair = "--sair";
 
+        /// <summary>
+        /// "--importar-vspe &lt;arquivo&gt;": o instalador achou o VSPE antigo e passa o .vspe dele.
+        /// A tela traz os canais se o OpenVSPE ainda não tiver nenhum. O instalador repete este nome.
+        /// </summary>
+        public const string ArgumentoImportarVspe = "--importar-vspe";
+
         public static string? AcharExeTela(string pastaUi)
         {
             try
