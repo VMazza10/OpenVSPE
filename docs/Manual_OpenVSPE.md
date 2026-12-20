@@ -20,7 +20,7 @@ A instalação é quase toda automática:
 
 1. Baixe o `.zip` da Release, extraia e copie a pasta inteira para o computador onde a impressora ou a balança está ligada no cabo. O instalador (`OpenVSPE_V*.exe`) precisa das pastas `ui` e `service` ao lado dele.
 2. Dê dois cliques no instalador e confirme a permissão de administrador.
-3. Clique em "Instalar". O instalador baixa o .NET se precisar, configura o firewall, instala o serviço e cria o atalho que abre o programa junto com o Windows. Se achar o VSPE antigo (o VspeXMenu ou o Virtual Serial Ports Emulator da Eterlogic), ele pergunta antes se pode desinstalar e tirar da inicialização do Windows. Responda **Sim**, porque os dois disputam a balança e a impressora com o OpenVSPE. Os canais salvos do VspeXMenu ficam guardados em `C:\ProgramData\VspeXMenu`.
+3. Clique em "Instalar". O instalador baixa o .NET se precisar, configura o firewall, instala o serviço e cria o atalho que abre o programa junto com o Windows. Se achar o VSPE antigo (o VspeXMenu ou o Virtual Serial Ports Emulator da Eterlogic), ele pergunta antes se pode desinstalar e tirar da inicialização do Windows. Responda **Sim**, porque os dois disputam a balança e a impressora com o OpenVSPE. Os canais salvos do VspeXMenu ficam guardados em `C:\ProgramData\VspeXMenu`. Se o OpenVSPE ainda não tiver nenhum canal, ele traz sozinho os canais do arquivo `.vspe` do VSPE antigo (porta TCP, porta COM, velocidade, paridade, bits de dados e de parada). O instalador procura esse arquivo no atalho da inicialização do Windows e, se não achar, na Área de trabalho e em Documentos.
 4. No final, clique em "Concluir". O aplicativo abre na hora.
 
 Depois disso, sempre que o computador ligar, o ícone do OpenVSPE fica na bandeja do sistema, perto do relógio.
@@ -82,7 +82,7 @@ Abra **Configurações** na barra superior, ao lado de **Salvar**, ou pelo menu 
   Se o Spooler parar, ele é religado no modo forte; se não voltar, aparece o mesmo pedido de reconectar a USB e ele tenta religar mais uma vez antes do aviso do suporte. Todos os avisos de erro da impressora (desligada, sem papel, com erro, travada) também pedem para tirar o cabo USB, esperar 5 segundos e colocar de novo. São no máximo 3 reinícios do Spooler por hora. Tudo fica registrado no log do dia e, para o reinício do Spooler, em `C:\ProgramData\OpenVSPE\logs\spooler-recuperacao.txt`. Impressora desligada ou sem papel não dispara o reinício, porque isso não resolveria e apagaria os impressos.
 - **Senha do técnico** protege o acesso a **Configurações**. Digite uma senha e clique em **Salvar** para definir ou trocar. Deixe o campo em branco para manter a senha atual. Para retirá-la, marque **Remover senha** e salve.
 - **Reiniciar motor** religa o motor sem reiniciar o Windows.
-- **Exportar canais** salva a lista em um arquivo `.json`. **Importar canais** valida o arquivo e pede confirmação antes de substituir os canais atuais. A importação preserva a senha e as demais opções.
+- **Exportar canais** salva a lista em um arquivo `.json`. **Importar canais** aceita esse `.json` ou o arquivo `.vspe` do VSPE antigo, valida o arquivo e pede confirmação antes de substituir os canais atuais. A importação preserva a senha e as demais opções.
 
 ## Dúvidas frequentes
 
