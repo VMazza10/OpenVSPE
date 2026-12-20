@@ -61,6 +61,9 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        // Antes do motor abrir, para ele já subir com os canais do VSPE antigo.
+        ImportarVspeAntigo(e.Args);
+
         // Inicia o motor na sessão do usuário para evitar bloqueios de driver USB na sessão 0.
         try
         {
@@ -119,6 +122,23 @@ public partial class App : System.Windows.Application
         catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or UnauthorizedAccessException or IOException)
         {
             return false;
+        }
+    }
+
+    // O instalador passa o .vspe do VSPE antigo; os canais dele entram só se não houver nenhum canal.
+    private static void ImportarVspeAntigo(string[] args)
+    {
+        int indice = Array.IndexOf(args, Vigia.ArgumentoImportarVspe);
+        if (indice < 0 || indice + 1 >= args.Length)
+            return;
+
+        try
+        {
+            new ConfigManager().ImportarVspeSeNaoTemCanais(args[indice + 1]);
+        }
+        catch
+        {
+            // Arquivo estranho: abre normal, o técnico cadastra os canais na mão.
         }
     }
 

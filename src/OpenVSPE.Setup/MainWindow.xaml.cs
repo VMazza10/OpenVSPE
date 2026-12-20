@@ -168,6 +168,9 @@ namespace OpenVSPE.Setup
             RemoverTarefasAgendadas();
             StopExistingProcesses();
 
+            // Guarda o .vspe antes de remover o VSPE antigo: a tela traz os canais dele na primeira abertura.
+            byte[]? vspeAntigo = LerVspeAntigo();
+
             if (removerVspAntigo)
             {
                 UpdateUI("Removendo o VSPE antigo...", 15);
@@ -189,6 +192,7 @@ namespace OpenVSPE.Setup
             Directory.CreateDirectory(Path.Combine(_targetDir, "service"));
             Directory.CreateDirectory(Path.Combine(_targetDir, "config"));
             Directory.CreateDirectory(Path.Combine(_targetDir, "logs"));
+            GuardarVspeAntigo(vspeAntigo);
 
             UpdateUI("Copiando arquivos do programa...", 40);
             string sourceDir = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule?.FileName) ?? "";
@@ -257,7 +261,9 @@ namespace OpenVSPE.Setup
                     {
                         UseShellExecute = true,
                         WorkingDirectory = uiDir,
-                        Arguments = "--mostrar"
+                        Arguments = File.Exists(ArquivoVspeGuardado)
+                            ? $"--mostrar {ArgumentoImportarVspe} \"{ArquivoVspeGuardado}\""
+                            : "--mostrar"
                     });
                 }
             }
@@ -465,6 +471,77 @@ namespace OpenVSPE.Setup
             }
 
             return achados.Distinct().ToList();
+        }
+
+        // Mesmo nome de Vigia.ArgumentoImportarVspe (o instalador não referencia o Core).
+        private const string ArgumentoImportarVspe = "--importar-vspe";
+
+        private string ArquivoVspeGuardado => Path.Combine(_targetDir, "config", "vspe-antigo.vspe");
+
+        // O .vspe do VSPE antigo (Eterlogic): primeiro o que o atalho ou a chave Run abria com o Windows,
+        // depois um .vspe solto na Área de trabalho ou em Documentos.
+        private static byte[]? LerVspeAntigo()
+        {
+            var candidatos = new List<string>();
+            var caminhoVspe = new Regex(@"[A-Za-z]:\\[^""<>|*?:]*?\.vspe\b", RegexOptions.IgnoreCase);
+
+            try
+            {
+                var shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+                foreach (var atalho in new[] { Environment.SpecialFolder.Startup, Environment.SpecialFolder.CommonStartup, Environment.SpecialFolder.Desktop, Environment.SpecialFolder.CommonDesktopDirectory }
+                             .Select(Environment.GetFolderPath).Where(Directory.Exists).Distinct().SelectMany(p => Directory.GetFiles(p, "*.lnk")))
+                {
+                    try
+                    {
+                        dynamic lnk = ((dynamic)shell).CreateShortcut(atalho);
+                        string alvo = $"{(string)lnk.TargetPath} {(string)lnk.Arguments}";
+                        candidatos.AddRange(caminhoVspe.Matches(alvo).Select(m => m.Value));
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+
+            foreach (var raiz in new[] { RegistryView.Registry64, RegistryView.Registry32 }.Select(v => RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, v)).Append(Registry.CurrentUser))
+            {
+                try
+                {
+                    using var run = raiz.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
+                    foreach (var nome in run?.GetValueNames() ?? Array.Empty<string>())
+                        candidatos.AddRange(caminhoVspe.Matches(run!.GetValue(nome) as string ?? "").Select(m => m.Value));
+                }
+                catch { }
+            }
+
+            foreach (var pasta in new[] { Environment.SpecialFolder.Desktop, Environment.SpecialFolder.CommonDesktopDirectory, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.CommonDocuments }
+                         .Select(Environment.GetFolderPath).Where(Directory.Exists).Distinct())
+            {
+                try { candidatos.AddRange(Directory.GetFiles(pasta, "*.vspe").OrderByDescending(File.GetLastWriteTime)); } catch { }
+            }
+
+            foreach (var arquivo in candidatos.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    if (File.Exists(arquivo))
+                        return File.ReadAllBytes(arquivo);
+                }
+                catch { }
+            }
+            return null;
+        }
+
+        // Sem VSPE antigo, apaga a cópia de uma instalação anterior para não importar canais velhos.
+        private void GuardarVspeAntigo(byte[]? vspe)
+        {
+            try
+            {
+                if (vspe != null)
+                    File.WriteAllBytes(ArquivoVspeGuardado, vspe);
+                else if (File.Exists(ArquivoVspeGuardado))
+                    File.Delete(ArquivoVspeGuardado);
+            }
+            catch { }
         }
 
         // Cria \OpenVSPE\Vigia (reabre o OpenVSPE se cair) e \OpenVSPE\ReiniciarSpooler (destrava a fila).
