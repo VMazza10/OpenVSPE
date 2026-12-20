@@ -14,7 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="reiniciar-spooler.ps1;tarefas-openvspe.ps1;atualizar-openvspe.ps1">
+    <None Update="reiniciar-spooler.ps1;tarefas-openvspe.ps1">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
       <ExcludeFromSingleFile>true</ExcludeFromSingleFile>

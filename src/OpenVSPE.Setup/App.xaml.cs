@@ -4,7 +4,7 @@ namespace OpenVSPE.Setup
 {
     public partial class App : Application
     {
-        // "--silencioso [--log arquivo]": atualização automática (tarefa \OpenVSPE\Atualizar, como SYSTEM).
+        // "--silencioso [--log arquivo]": usado pela atualização automática da 2.0.33 (tarefa \OpenVSPE\Atualizar, como SYSTEM).
         // Instala sem mostrar janela nem perguntar nada e devolve 0 (ok) ou 1 (falhou).
         private void App_Startup(object sender, StartupEventArgs e)
         {
