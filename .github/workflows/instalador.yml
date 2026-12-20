@@ -83,7 +83,7 @@ jobs:
           if (-not (Test-Path "$env:PASTA\ui\OpenVSPE_V$v.exe")) { throw "A $v não foi instalada." }
           if (Test-Path "$env:PASTA\ui\OpenVSPE_V2.0.33.exe") { throw 'O exe da 2.0.33 ficou para trás.' }
           if (Test-Path "$env:PASTA\service\atualizar-openvspe.ps1") { throw 'O script de atualização automática ficou.' }
-          schtasks /query /tn '\OpenVSPE\Atualizar' 2>$null | Out-Null
+          cmd /c "schtasks /query /tn \OpenVSPE\Atualizar >nul 2>&1"
           if ($LASTEXITCODE -eq 0) { throw 'A tarefa Atualizar ainda existe.' }
           foreach ($t in 'Vigia', 'ReiniciarSpooler') {
             schtasks /query /tn "\OpenVSPE\$t" | Out-Null
@@ -103,6 +103,6 @@ jobs:
           Get-Content nova.log
           if ($p.ExitCode -ne 0) { throw "Instalador saiu com código $($p.ExitCode)" }
           if (-not (Test-Path "$env:PASTA\ui\OpenVSPE_V$v.exe")) { throw "A $v não foi instalada." }
-          schtasks /query /tn '\OpenVSPE\Atualizar' 2>$null | Out-Null
+          cmd /c "schtasks /query /tn \OpenVSPE\Atualizar >nul 2>&1"
           if ($LASTEXITCODE -eq 0) { throw 'A tarefa Atualizar voltou.' }
           exit 0
