@@ -74,11 +74,12 @@ jobs:
           do {
             Start-Sleep -Seconds 10
             $texto = if (Test-Path $log) { Get-Content $log -Raw -Encoding UTF8 } else { '' }
-          } until ($texto -match 'OpenVSPE aberto|Ninguém logado|Falha ao instalar|Erro:' -or (Get-Date) -gt $prazo)
+          } until ($texto -match 'OpenVSPE aberto|logado|Falha ao instalar|Erro:' -or (Get-Date) -gt $prazo)
+          # Texto sem acento nas comparações: o PowerShell 5.1 lê este passo sem BOM.
           Start-Sleep -Seconds 5
           Get-Content $log -Encoding UTF8
           Get-Process -Name 'OpenVSPE*' -ErrorAction SilentlyContinue | Stop-Process -Force
-          if ($texto -notmatch "Versão $([regex]::Escape($v)) instalada") { throw "A tarefa não terminou de instalar a $v." }
+          if ($texto -notmatch "$([regex]::Escape($v)) instalada") { throw "A tarefa não terminou de instalar a $v." }
           if (-not (Test-Path "$env:PASTA\ui\OpenVSPE_V$v.exe")) { throw "A $v não foi instalada." }
           if (Test-Path "$env:PASTA\ui\OpenVSPE_V2.0.33.exe") { throw 'O exe da 2.0.33 ficou para trás.' }
           if (Test-Path "$env:PASTA\service\atualizar-openvspe.ps1") { throw 'O script de atualização automática ficou.' }
