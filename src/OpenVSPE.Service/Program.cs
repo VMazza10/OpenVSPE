@@ -10,12 +10,18 @@ using OpenVSPE.Service;
 // Um segundo motor encerra sem exibir aviso.
 // No "Reiniciar motor" (--reinicio), espera o antigo terminar de fechar antes de desistir.
 bool reinicio = args.Contains(Vigia.ArgumentoReinicioMotor);
-using var mutexMotor = new Mutex(true, Vigia.MutexMotor, out bool motorNovo);
+using var mutexMotor = Vigia.PegarVaga(Vigia.MutexMotor, out bool motorNovo);
+if (mutexMotor is null)
+    return;
 if (!motorNovo
     && !(reinicio && Vigia.EsperarVagaMotor(mutexMotor, TimeSpan.FromSeconds(Vigia.EsperaReinicioMotorSegundos))))
 {
     return;
 }
+
+// Já roda em outro usuário do Windows: não disputa as portas com ele.
+if (Vigia.MotorEmOutroUsuario())
+    return;
 
 var builder = Host.CreateApplicationBuilder(args.Where(arg => arg != Vigia.ArgumentoReinicioMotor).ToArray());
 

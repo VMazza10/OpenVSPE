@@ -1,6 +1,8 @@
 ﻿using System.Diagnostics;
 using System.IO;
 using System.ServiceProcess;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media;
@@ -42,6 +44,7 @@ namespace OpenVSPE.Setup
         // Roda como SYSTEM, então não abre a tela aqui (o script da 2.0.33 abre na sessão do usuário).
         private bool _silencioso;
         private string? _logSilencioso;
+        private bool _abreComWindows;
 
         public int InstalarSilencioso(string? arquivoLog)
         {
@@ -138,9 +141,9 @@ namespace OpenVSPE.Setup
 
             UpdateUI("Removendo atalhos e regra do firewall...", 50);
             string desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
-            string startup = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
-            foreach (var atalho in new[] { Path.Combine(desktop, "OpenVSPE.lnk"), Path.Combine(desktop, "Reabrir OpenVSPE.lnk"), Path.Combine(startup, "OpenVSPE.lnk") })
+            foreach (var atalho in new[] { Path.Combine(desktop, "OpenVSPE.lnk"), Path.Combine(desktop, "Reabrir OpenVSPE.lnk") })
                 File.Delete(atalho);
+            RemoverAtalhosInicializar();
             ExecuteCommand("netsh", "advfirewall firewall delete rule name=\"OpenVSPE TCP\"");
 
             UpdateUI("Apagando arquivos...", 70);
@@ -184,6 +187,11 @@ namespace OpenVSPE.Setup
                 lblSubStatus.TextTrimming = TextTrimming.None;
                 lblPercentual.Visibility = Visibility.Collapsed;
                 MostrarSoConcluir();
+
+                if (!_abreComWindows)
+                    PerguntaWindow.Avisar(this, "Instalar", "O OpenVSPE não vai abrir sozinho com o Windows.",
+                        "Não foi possível criar a tarefa no Agendador do Windows.",
+                        "Instale de novo. Se o aviso voltar, veja se o antivírus está bloqueando.");
             }
             catch (Exception ex)
             {
@@ -267,13 +275,17 @@ namespace OpenVSPE.Setup
             ConfigureFirewall();
 
             UpdateUI("Criando atalhos...", 92);
-            if (_silencioso)
-                AtualizarAtalhosDosUsuarios();
-            else
+            if (!_silencioso)
                 CreateShortcut();
+            AtualizarAtalhosDosUsuarios();
 
-            UpdateUI("Configurando vigia e destravamento da impressora...", 95);
-            ConfigurarTarefasAgendadas();
+            UpdateUI("Configurando a abertura junto com o Windows...", 95);
+            LigarAberturaAutomatica();
+            _abreComWindows = ConfigurarTarefasAgendadas();
+            if (_abreComWindows)
+                RemoverAtalhosInicializar(); // Das versões até a 2.0.34: a tarefa \OpenVSPE\Iniciar ficou no lugar.
+            else
+                Registrar("ERRO: a tarefa que abre o OpenVSPE junto com o Windows não foi criada.");
 
             if (!_silencioso)
             {
@@ -599,19 +611,66 @@ namespace OpenVSPE.Setup
             catch { }
         }
 
-        // Cria \OpenVSPE\Vigia (reabre o OpenVSPE se cair) e \OpenVSPE\ReiniciarSpooler (destrava a fila).
-        // Uma falha aqui não impede a instalação: o resto do OpenVSPE funciona sem as tarefas.
-        private void ConfigurarTarefasAgendadas()
+        // Toda instalação deixa ligado "Abrir junto com o Windows" e "Reabrir sozinho se fechar".
+        // Só mexe no arquivo se alguma estiver desligada: sem o campo, o padrão do programa já é ligado.
+        // Grava no mesmo arquivo (sem trocar por outro) para manter as permissões dele.
+        private void LigarAberturaAutomatica()
+        {
+            try
+            {
+                string arquivo = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "OpenVSPE", "channels.json");
+                if (!File.Exists(arquivo) || JsonNode.Parse(File.ReadAllText(arquivo)) is not JsonObject config) return;
+
+                bool mudou = false;
+                foreach (var opcao in new[] { "abrirComWindows", "reabrirSozinho" })
+                {
+                    if (config[opcao]?.GetValueKind() != JsonValueKind.False) continue;
+                    config[opcao] = true;
+                    mudou = true;
+                }
+
+                if (mudou)
+                    File.WriteAllText(arquivo, config.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            }
+            catch (Exception ex)
+            {
+                Registrar("Não deu para ligar a abertura automática na configuração: " + ex.Message);
+            }
+        }
+
+        // Cria \OpenVSPE\Iniciar (abre no logon de qualquer usuário), \OpenVSPE\Vigia (reabre o OpenVSPE se cair) e \OpenVSPE\ReiniciarSpooler (destrava a fila).
+        // Uma falha aqui não impede a instalação, mas devolve false para o instalador avisar.
+        private bool ConfigurarTarefasAgendadas()
         {
             string script = Path.Combine(_targetDir, "service", "tarefas-openvspe.ps1");
-            if (!File.Exists(script)) return;
-            ExecuteCommand("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\" -PastaInstalacao \"{_targetDir}\"");
+            if (!File.Exists(script)) return false;
+
+            for (int tentativa = 0; tentativa < 2; tentativa++)
+            {
+                ExecuteCommand("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\" -PastaInstalacao \"{_targetDir}\"");
+                if (TarefaExiste("Iniciar") && TarefaExiste("Vigia")) return true;
+            }
+            return false;
+        }
+
+        private bool TarefaExiste(string nome) =>
+            ExecuteCommand("schtasks.exe", $"/query /tn \"\\OpenVSPE\\{nome}\"") == 0;
+
+        // Apaga o OpenVSPE.lnk da pasta Inicializar de todos os usuários.
+        private static void RemoverAtalhosInicializar()
+        {
+            var pastas = PerfisDosUsuarios().Select(p => Path.Combine(p, PastaInicializarDoPerfil))
+                .Append(Environment.GetFolderPath(Environment.SpecialFolder.Startup))
+                .Append(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup));
+            foreach (var pasta in pastas.Where(p => !string.IsNullOrEmpty(p)))
+                try { File.Delete(Path.Combine(pasta, "OpenVSPE.lnk")); } catch { }
         }
 
         // \OpenVSPE\Atualizar (2.0.33) é apagada pelo tarefas-openvspe.ps1, no fim da instalação:
         // num PC na 2.0.33 é ela que está rodando este instalador.
         private void RemoverTarefasAgendadas()
         {
+            ExecuteCommand("schtasks.exe", "/delete /tn \"\\OpenVSPE\\Iniciar\" /f");
             ExecuteCommand("schtasks.exe", "/delete /tn \"\\OpenVSPE\\Vigia\" /f");
             ExecuteCommand("schtasks.exe", "/delete /tn \"\\OpenVSPE\\ReiniciarSpooler\" /f");
         }
@@ -625,8 +684,6 @@ namespace OpenVSPE.Setup
         private void CreateShortcut()
         {
             string desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
-            string startup = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
-            
             string uiDir = Path.Combine(_targetDir, "ui");
             var files = Directory.GetFiles(uiDir, "OpenVSPE*.exe").ToList();
 
@@ -645,32 +702,25 @@ namespace OpenVSPE.Setup
 
             // 1. Atalho no Desktop
             string desktopShortcut = Path.Combine(desktop, "OpenVSPE.lnk");
-            // "--mostrar": quem clica no atalho quer ver a janela. O atalho de inicialização (abaixo) não usa, fica na bandeja.
+            // "--mostrar": quem clica no atalho quer ver a janela. O início junto com o Windows (tarefa agendada) não usa, fica na bandeja.
             string psDesktop = $"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{desktopShortcut}'); $s.TargetPath='{targetPath}'; $s.Arguments='--mostrar'; $s.WorkingDirectory='{workDir}'; $s.IconLocation='{iconPath},0'; $s.Save()";
             ExecuteCommand("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -Command \"{psDesktop}\"");
 
-            // 2. Atalho na Inicialização (Startup do Windows)
-            string startupShortcut = Path.Combine(startup, "OpenVSPE.lnk");
-            string psStartup = $"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{startupShortcut}'); $s.TargetPath='{targetPath}'; $s.WorkingDirectory='{workDir}'; $s.IconLocation='{iconPath},0'; $s.Save()";
-            ExecuteCommand("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -Command \"{psStartup}\"");
-
-            // 3. Apaga o atalho "Reabrir OpenVSPE" das versões 2.0.8 e 2.0.9: o vigia já reabre o programa sozinho
+            // 2. Apaga o atalho "Reabrir OpenVSPE" das versões 2.0.8 e 2.0.9: o vigia já reabre o programa sozinho
             try { File.Delete(Path.Combine(desktop, "Reabrir OpenVSPE.lnk")); } catch { }
         }
 
-        // Na atualização automática (SYSTEM) a Área de trabalho e a Inicialização são as do SYSTEM, não as do cliente.
-        // O exe da tela muda de nome a cada versão: corrige os atalhos OpenVSPE.lnk que já existem nos perfis.
-        private void AtualizarAtalhosDosUsuarios()
-        {
-            string uiDir = Path.Combine(_targetDir, "ui");
-            string? exe = Directory.GetFiles(uiDir, "OpenVSPE_V*.exe").OrderByDescending(f => f).FirstOrDefault();
-            if (exe == null) return;
-            string icone = Path.Combine(uiDir, "app.ico") + ",0";
+        private const string PastaInicializarDoPerfil = @"AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup";
 
+        private static List<string> PerfisDosUsuarios()
+        {
             var perfis = new List<string>();
             try
             {
-                using var lista = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList");
+                // O instalador é 32 bits: lê a lista de perfis do Windows de 64 bits quando for o caso.
+                using var maquina = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine,
+                    Environment.Is64BitOperatingSystem ? RegistryView.Registry64 : RegistryView.Default);
+                using var lista = maquina.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList");
                 foreach (var sid in lista?.GetSubKeyNames() ?? Array.Empty<string>())
                 {
                     using var perfil = lista!.OpenSubKey(sid);
@@ -679,6 +729,19 @@ namespace OpenVSPE.Setup
                 }
             }
             catch { }
+            return perfis;
+        }
+
+        // Quem instala pode ser outra conta (administrador ou SYSTEM), não a de quem usa o computador.
+        // O exe da tela muda de nome a cada versão: corrige os atalhos OpenVSPE.lnk que já existem nos perfis.
+        private void AtualizarAtalhosDosUsuarios()
+        {
+            string uiDir = Path.Combine(_targetDir, "ui");
+            string? exe = Directory.GetFiles(uiDir, "OpenVSPE_V*.exe").OrderByDescending(f => f).FirstOrDefault();
+            if (exe == null) return;
+            string icone = Path.Combine(uiDir, "app.ico") + ",0";
+
+            var perfis = PerfisDosUsuarios();
             string? publico = Environment.GetEnvironmentVariable("PUBLIC");
             if (!string.IsNullOrEmpty(publico)) perfis.Add(publico);
 
@@ -686,7 +749,7 @@ namespace OpenVSPE.Setup
             foreach (var perfil in perfis.Distinct(StringComparer.OrdinalIgnoreCase).Where(Directory.Exists))
             {
                 atalhos.Add(Path.Combine(perfil, "Desktop", "OpenVSPE.lnk"));
-                atalhos.Add(Path.Combine(perfil, @"AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup", "OpenVSPE.lnk"));
+                atalhos.Add(Path.Combine(perfil, PastaInicializarDoPerfil, "OpenVSPE.lnk"));
                 // Área de trabalho levada para o OneDrive.
                 try { atalhos.AddRange(Directory.GetDirectories(perfil, "OneDrive*").Select(d => Path.Combine(d, "Desktop", "OpenVSPE.lnk"))); } catch { }
             }
@@ -710,7 +773,8 @@ namespace OpenVSPE.Setup
             }
         }
 
-        private void ExecuteCommand(string fileName, string args)
+        // Devolve o código de saída, ou -1 se o comando não terminou em 30 s.
+        private int ExecuteCommand(string fileName, string args)
         {
             var psi = new ProcessStartInfo
             {
@@ -721,7 +785,7 @@ namespace OpenVSPE.Setup
                 WindowStyle = ProcessWindowStyle.Hidden
             };
             using var proc = Process.Start(psi);
-            proc?.WaitForExit(30000);
+            return proc != null && proc.WaitForExit(30000) ? proc.ExitCode : -1;
         }
 
         private void CheckAndInstallDotNet8()

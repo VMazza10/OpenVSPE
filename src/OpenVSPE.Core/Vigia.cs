@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using OpenVSPE.Core.Models;
 
 namespace OpenVSPE.Core
 {
@@ -16,9 +17,12 @@ namespace OpenVSPE.Core
         /// <summary>Argumento usado pela tarefa agendada \OpenVSPE\Vigia (criada pelo instalador).</summary>
         public const string ArgumentoVigiaAgendado = "--vigia-agendado";
 
+        /// <summary>Argumento usado pela tarefa agendada \OpenVSPE\Iniciar, que abre o OpenVSPE no logon.</summary>
+        public const string ArgumentoInicioWindows = "--inicio-windows";
+
         /// <summary>
         /// Abre a tela visível em vez de só na bandeja. Usado pelo instalador ao terminar
-        /// e pelo atalho da área de trabalho; o atalho de inicialização do Windows não usa.
+        /// e pelo atalho da área de trabalho; o início junto com o Windows não usa.
         /// </summary>
         public const string ArgumentoMostrarTela = "--mostrar";
 
@@ -64,12 +68,73 @@ namespace OpenVSPE.Core
             }
         }
 
+        /// <summary>
+        /// Pega a vaga (mutex) da tela ou do motor. Nulo quando ela é de um programa aberto com outra conta
+        /// nesta mesma sessão (ex.: pelo instalador, com a senha do administrador): conta como já aberto.
+        /// </summary>
+        public static Mutex? PegarVaga(string nome, out bool nova)
+        {
+            try
+            {
+                return new Mutex(true, nome, out nova);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                nova = false;
+                return null;
+            }
+        }
+
         public static bool TelaAberta()
         {
-            bool existe = Mutex.TryOpenExisting(MutexTela, out var mutex);
-            mutex?.Dispose();
-            return existe;
+            try
+            {
+                bool existe = Mutex.TryOpenExisting(MutexTela, out var mutex);
+                mutex?.Dispose();
+                return existe;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return true; // Aberta com outra conta nesta sessão.
+            }
         }
+
+        /// <summary>
+        /// Diz se uma tarefa agendada pode abrir o OpenVSPE, conforme as opções do técnico.
+        /// No logon vale "Abrir junto com o Windows"; o vigia de cada minuto precisa também de "Reabrir sozinho se fechar".
+        /// </summary>
+        public static bool TarefaPodeAbrir(AppConfig config, bool noLogon) =>
+            config.AbrirComWindows && (noLogon || config.ReabrirSozinho);
+
+        /// <summary>
+        /// O motor já roda em outro usuário do Windows ("Trocar usuário")? Os dois disputariam
+        /// a mesma porta TCP e a mesma COM, então só o primeiro fica aberto.
+        /// </summary>
+        public static bool MotorEmOutroUsuario()
+        {
+            using var atual = Process.GetCurrentProcess();
+            var sessoes = new List<int>();
+            foreach (var motor in Process.GetProcessesByName(ProcessoMotor))
+            {
+                using (motor)
+                {
+                    try
+                    {
+                        sessoes.Add(motor.SessionId);
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+                    {
+                        // Fechou enquanto era consultado.
+                    }
+                }
+            }
+
+            return TemOutraSessao(sessoes, atual.SessionId);
+        }
+
+        /// <summary>A sessão 0 é a dos serviços, não a de um usuário.</summary>
+        public static bool TemOutraSessao(IEnumerable<int> sessoes, int sessaoAtual) =>
+            sessoes.Any(sessao => sessao != 0 && sessao != sessaoAtual);
 
         public static bool MotorAberto()
         {

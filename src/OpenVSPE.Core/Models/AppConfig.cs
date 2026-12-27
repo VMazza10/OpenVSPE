@@ -11,6 +11,11 @@ namespace OpenVSPE.Core.Models
         public List<ChannelConfig> Canais { get; set; } = new();
 
         /// <summary>
+        /// Quando verdadeiro, a tarefa agendada \OpenVSPE\Iniciar abre o OpenVSPE no logon de qualquer usuário. Padrão: ligado.
+        /// </summary>
+        public bool AbrirComWindows { get; set; } = true;
+
+        /// <summary>
         /// Quando verdadeiro, o vigia reabre o OpenVSPE sozinho se ele for fechado. Padrão: ligado.
         /// </summary>
         public bool ReabrirSozinho { get; set; } = true;

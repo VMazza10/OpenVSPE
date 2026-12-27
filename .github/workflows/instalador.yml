@@ -85,13 +85,34 @@ jobs:
           if (Test-Path "$env:PASTA\service\atualizar-openvspe.ps1") { throw 'O script de atualização automática ficou.' }
           cmd /c "schtasks /query /tn \OpenVSPE\Atualizar >nul 2>&1"
           if ($LASTEXITCODE -eq 0) { throw 'A tarefa Atualizar ainda existe.' }
-          foreach ($t in 'Vigia', 'ReiniciarSpooler') {
+          foreach ($t in 'Iniciar', 'Vigia', 'ReiniciarSpooler') {
             schtasks /query /tn "\OpenVSPE\$t" | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Tarefa \OpenVSPE\$t sumiu." }
           }
           $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:PUBLIC\Desktop\OpenVSPE.lnk")
           if ($s.TargetPath -notlike "*OpenVSPE_V$v.exe") { throw "Atalho não foi corrigido: $($s.TargetPath)" }
           exit 0
+
+      - name: Preparar um segundo usuario com o atalho antigo e as opcoes desligadas
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $senha = 'Cx!' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+          "::add-mask::$senha"
+          "SENHA_CAIXA=$senha" >> $env:GITHUB_ENV
+          New-LocalUser caixa -Password (ConvertTo-SecureString $senha -AsPlainText -Force) | Out-Null
+          Add-LocalGroupMember -SID S-1-5-32-545 -Member caixa -ErrorAction SilentlyContinue
+          $cred = New-Object PSCredential 'caixa', (ConvertTo-SecureString $senha -AsPlainText -Force)
+          # A primeira execucao cria o perfil.
+          Start-Process cmd.exe -ArgumentList '/c exit' -Credential $cred -LoadUserProfile -WorkingDirectory C:\ -Wait
+          $inicializar = 'AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup'
+          foreach ($p in 'C:\Users\caixa', $env:USERPROFILE) {
+            New-Item -ItemType Directory -Force "$p\$inicializar" | Out-Null
+            $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$p\$inicializar\OpenVSPE.lnk")
+            $s.TargetPath = "$env:PASTA\ui\OpenVSPE_V2.0.33.exe"; $s.Save()
+          }
+          [IO.File]::WriteAllText("$env:ProgramData\OpenVSPE\channels.json",
+            '{"canais":[],"reabrirSozinho":false,"abrirComWindows":false,"alertarImpressora":false,"ipConhecido":"10.0.0.9"}')
 
       - name: Instalar de novo por cima (como o técnico faz à mão)
         shell: powershell
@@ -105,4 +126,54 @@ jobs:
           if (-not (Test-Path "$env:PASTA\ui\OpenVSPE_V$v.exe")) { throw "A $v não foi instalada." }
           cmd /c "schtasks /query /tn \OpenVSPE\Atualizar >nul 2>&1"
           if ($LASTEXITCODE -eq 0) { throw 'A tarefa Atualizar voltou.' }
+          exit 0
+
+      - name: Abertura junto com o Windows (todos os usuarios)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = "$env:PASTA\ui\OpenVSPE_V${{ steps.versao.outputs.versao }}.exe"
+          $config = "$env:ProgramData\OpenVSPE\channels.json"
+          function Fechar { Get-Process -Name 'OpenVSPE*' -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
+          function Telas { @(Get-Process -Name 'OpenVSPE_V*' -ErrorAction SilentlyContinue) }
+
+          $x = [xml](schtasks /query /tn '\OpenVSPE\Iniciar' /xml | Out-String)
+          if (-not $x.Task.Triggers.LogonTrigger -or $x.Task.Triggers.LogonTrigger.UserId) { throw 'Iniciar devia disparar no logon de qualquer usuario.' }
+          if ($x.Task.Actions.Exec.Command -ne $exe) { throw "Iniciar aponta para $($x.Task.Actions.Exec.Command)" }
+
+          foreach ($p in 'C:\Users\caixa', $env:USERPROFILE) {
+            if (Test-Path "$p\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\OpenVSPE.lnk") { throw "O atalho antigo ficou em $p" }
+          }
+
+          $c = Get-Content $config -Raw | ConvertFrom-Json
+          if (-not $c.abrirComWindows -or -not $c.reabrirSozinho) { throw 'A instalacao devia ligar as duas opcoes.' }
+          if ($c.alertarImpressora -or $c.ipConhecido -ne '10.0.0.9') { throw 'A instalacao mexeu em outra opcao.' }
+
+          # Usuario comum, que nao e quem instalou: abre e fica aberto, com o motor.
+          $cred = New-Object PSCredential 'caixa', (ConvertTo-SecureString $env:SENHA_CAIXA -AsPlainText -Force)
+          Fechar
+          Start-Process $exe -ArgumentList '--inicio-windows' -Credential $cred -LoadUserProfile -WorkingDirectory "$env:PASTA\ui"
+          Start-Sleep 20
+          Get-Process -Name 'OpenVSPE*' -IncludeUserName | Format-Table Name, Id, SessionId, UserName -AutoSize | Out-String | Write-Host
+          if ((Telas).Count -ne 1) { throw 'A tela nao ficou aberta no usuario caixa.' }
+          if (-not (Get-Process -Name 'OpenVSPE.Service' -ErrorAction SilentlyContinue)) { throw 'O motor nao abriu no usuario caixa.' }
+
+          # Outra conta na mesma sessao: a segunda copia sai sozinha, sem erro.
+          $p = Start-Process $exe -ArgumentList '--vigia-agendado' -PassThru
+          if (-not $p.WaitForExit(20000)) { throw 'A segunda copia nao saiu.' }
+          if ($p.ExitCode -ne 0) { throw "A segunda copia saiu com erro $($p.ExitCode)" }
+          Fechar
+
+          # Opcoes desligadas: a tarefa nao abre. So "Reabrir" desligada: abre no logon, mas nao pelo vigia.
+          foreach ($caso in @('false', 'true', '--inicio-windows', 0), @('true', 'false', '--vigia-agendado', 0), @('true', 'false', '--inicio-windows', 1)) {
+            [IO.File]::WriteAllText($config, "{`"canais`":[],`"abrirComWindows`":$($caso[0]),`"reabrirSozinho`":$($caso[1])}")
+            Start-Process $exe -ArgumentList $caso[2]
+            Start-Sleep 12
+            if ((Telas).Count -ne $caso[3]) { throw "Caso $($caso -join ' '): $((Telas).Count) tela(s)." }
+            Fechar
+          }
+
+          # Informativo: usuario comum consegue gravar a configuracao criada pelo instalador?
+          icacls $config
+          icacls "$env:ProgramData\OpenVSPE"
           exit 0
