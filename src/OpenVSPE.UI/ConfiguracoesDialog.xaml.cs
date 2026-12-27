@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Windows;
 using OpenVSPE.Core;
 using OpenVSPE.Core.Configuration;
@@ -19,7 +18,6 @@ namespace OpenVSPE.UI
         private const string FiltroImportar = "Canais do OpenVSPE ou do VSPE antigo (*.json;*.vspe)|*.json;*.vspe|Arquivos JSON (*.json)|*.json|VSPE antigo (*.vspe)|*.vspe";
         private readonly AppConfig _config;
         private readonly ConfigManager _configManager;
-        private readonly string? _atalhoInicializar;
         private bool _reiniciandoMotor;
 
         public ConfiguracoesDialog(AppConfig config, ConfigManager configManager)
@@ -28,12 +26,7 @@ namespace OpenVSPE.UI
             _config = config;
             _configManager = configManager;
 
-            var pastaInicializar = Environment.GetFolderPath(
-                Environment.SpecialFolder.Startup, Environment.SpecialFolderOption.DoNotVerify);
-            if (!string.IsNullOrEmpty(pastaInicializar))
-                _atalhoInicializar = Path.Combine(pastaInicializar, "OpenVSPE.lnk");
-
-            chkAbrirComWindows.IsChecked = File.Exists(_atalhoInicializar);
+            chkAbrirComWindows.IsChecked = _config.AbrirComWindows;
             chkReabrirSozinho.IsChecked = _config.ReabrirSozinho;
             chkAlertarMudancaIp.IsChecked = _config.AlertarMudancaIp;
             chkAlertarImpressora.IsChecked = _config.AlertarImpressora;
@@ -71,9 +64,7 @@ namespace OpenVSPE.UI
         private void SalvarOpcoes(bool abrirComWindows, bool reabrirSozinho, bool alertarMudancaIp,
             bool alertarImpressora, bool destravarFila, string? senha)
         {
-            var caminhoAtalho = _atalhoInicializar
-                ?? throw new IOException("A pasta Inicializar do Windows não foi encontrada.");
-            var atalhoAnterior = File.Exists(caminhoAtalho) ? File.ReadAllBytes(caminhoAtalho) : null;
+            var abrirAnterior = _config.AbrirComWindows;
             var reabrirAnterior = _config.ReabrirSozinho;
             var alertarIpAnterior = _config.AlertarMudancaIp;
             var alertarImpressoraAnterior = _config.AlertarImpressora;
@@ -82,7 +73,7 @@ namespace OpenVSPE.UI
 
             try
             {
-                AtualizarAtalho(caminhoAtalho, abrirComWindows);
+                _config.AbrirComWindows = abrirComWindows;
                 _config.ReabrirSozinho = reabrirSozinho;
                 _config.AlertarMudancaIp = alertarMudancaIp;
                 _config.AlertarImpressora = alertarImpressora;
@@ -90,62 +81,15 @@ namespace OpenVSPE.UI
                 _config.SenhaTecnico = senha;
                 _configManager.Salvar(_config);
             }
-            catch (Exception ex)
+            catch
             {
+                _config.AbrirComWindows = abrirAnterior;
                 _config.ReabrirSozinho = reabrirAnterior;
                 _config.AlertarMudancaIp = alertarIpAnterior;
                 _config.AlertarImpressora = alertarImpressoraAnterior;
                 _config.DestravarFilaSozinho = destravarFilaAnterior;
                 _config.SenhaTecnico = senhaAnterior;
-                try
-                {
-                    if (atalhoAnterior is null)
-                        File.Delete(caminhoAtalho);
-                    else
-                        File.WriteAllBytes(caminhoAtalho, atalhoAnterior);
-                }
-                catch (Exception erroAtalho)
-                {
-                    throw new IOException(
-                        $"{ex.Message}\nNão foi possível restaurar o atalho de Inicializar. {erroAtalho.Message}", ex);
-                }
-
                 throw;
-            }
-        }
-
-        private static void AtualizarAtalho(string caminhoAtalho, bool abrirComWindows)
-        {
-            if (!abrirComWindows)
-            {
-                if (File.Exists(caminhoAtalho))
-                    File.Delete(caminhoAtalho);
-                return;
-            }
-
-            var executavel = Environment.ProcessPath
-                ?? throw new IOException("Não foi possível localizar o executável do OpenVSPE.");
-            var pastaExecutavel = Path.GetDirectoryName(executavel)!;
-            Directory.CreateDirectory(Path.GetDirectoryName(caminhoAtalho)!);
-
-            var tipoShell = Type.GetTypeFromProgID("WScript.Shell")
-                ?? throw new InvalidOperationException("O componente WScript.Shell não está disponível.");
-            var shell = Activator.CreateInstance(tipoShell)
-                ?? throw new InvalidOperationException("Não foi possível abrir o componente WScript.Shell.");
-            dynamic? atalho = null;
-            try
-            {
-                atalho = ((dynamic)shell).CreateShortcut(caminhoAtalho);
-                atalho!.TargetPath = executavel;
-                atalho.WorkingDirectory = pastaExecutavel;
-                atalho.IconLocation = Path.Combine(pastaExecutavel, "app.ico") + ",0";
-                atalho.Save();
-            }
-            finally
-            {
-                if (atalho is not null)
-                    Marshal.ReleaseComObject((object)atalho);
-                Marshal.ReleaseComObject(shell);
             }
         }
 

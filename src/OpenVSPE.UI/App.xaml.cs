@@ -17,17 +17,19 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         bool peloVigiaAgendado = e.Args.Contains(Vigia.ArgumentoVigiaAgendado);
-        _mutex = new Mutex(true, Vigia.MutexTela, out bool createdNew);
+        bool peloInicioWindows = e.Args.Contains(Vigia.ArgumentoInicioWindows);
+        bool semAvisar = peloVigiaAgendado || peloInicioWindows || e.Args.Contains(Vigia.ArgumentoReaberturaTela);
+        _mutex = Vigia.PegarVaga(Vigia.MutexTela, out bool createdNew);
 
         // "--sair" (Reabrir_OpenVSPE.bat): só pede para a tela aberta fechar direito, sem abrir nada.
         if (e.Args.Contains(Vigia.ArgumentoSair))
         {
             if (createdNew)
-                _mutex.ReleaseMutex();
+                SoltarMutex();
             else
                 PedirParaFecharTelaAberta();
 
-            _mutex.Dispose();
+            _mutex?.Dispose();
             _mutex = null;
             System.Windows.Application.Current.Shutdown();
             return;
@@ -42,21 +44,31 @@ public partial class App : System.Windows.Application
                 return;
             }
 
-            // Já está aberto: o vigia agendado e o vigia do motor saem sem avisar nada.
-            if (!e.Args.Contains(Vigia.ArgumentoReaberturaTela) && !peloVigiaAgendado)
+            // Já está aberto: as tarefas agendadas e o vigia do motor saem sem avisar nada.
+            if (!semAvisar)
                 AvisoWindow.Mostrar(null, TipoAviso.Info, "OpenVSPE", "O OpenVSPE já está em execução.");
 
             System.Windows.Application.Current.Shutdown();
             return;
         }
 
-        // O vigia agendado (tarefa \OpenVSPE\Vigia) só reabre se o técnico deixou
-        // "Abrir junto com o Windows" e "Reabrir sozinho se fechar" ligados.
-        if (peloVigiaAgendado && !VigiaAgendadoPodeAbrir())
+        // As tarefas agendadas (\OpenVSPE\Iniciar e \OpenVSPE\Vigia) respeitam as opções
+        // "Abrir junto com o Windows" e "Reabrir sozinho se fechar".
+        if ((peloVigiaAgendado || peloInicioWindows) && !TarefaPodeAbrir(peloInicioWindows))
         {
-            _mutex.ReleaseMutex();
-            _mutex.Dispose();
-            _mutex = null;
+            SoltarMutex();
+            System.Windows.Application.Current.Shutdown();
+            return;
+        }
+
+        // Aberto em outro usuário do Windows ("Trocar usuário"): fica só aquele, que já segura as portas.
+        // Quando ele sair da conta, o vigia agendado abre aqui em até 1 minuto.
+        if (Vigia.MotorEmOutroUsuario())
+        {
+            SoltarMutex();
+            if (!semAvisar)
+                AvisoWindow.Mostrar(null, TipoAviso.Info, "OpenVSPE", "O OpenVSPE já está aberto em outro usuário do Windows.");
+
             System.Windows.Application.Current.Shutdown();
             return;
         }
@@ -79,7 +91,18 @@ public partial class App : System.Windows.Application
         DispatcherUnhandledException += (_, _) => TirarIconeDaBandeja();
         AppDomain.CurrentDomain.UnhandledException += (_, _) => TirarIconeDaBandeja();
 
+        // Só aqui, e não no App.xaml: com StartupUri lá, a cópia que sai pelos "return" acima ainda montava
+        // a janela principal antes de fechar. Isso piscava um ícone na bandeja e podia abrir o motor.
+        StartupUri = new Uri("MainWindow.xaml", UriKind.Relative);
+
         base.OnStartup(e);
+    }
+
+    private static void SoltarMutex()
+    {
+        _mutex?.ReleaseMutex();
+        _mutex?.Dispose();
+        _mutex = null;
     }
 
     private void TirarIconeDaBandeja()
@@ -142,17 +165,11 @@ public partial class App : System.Windows.Application
         }
     }
 
-    private static bool VigiaAgendadoPodeAbrir()
+    private static bool TarefaPodeAbrir(bool noLogon)
     {
         try
         {
-            if (!new ConfigManager().Carregar().ReabrirSozinho)
-                return false;
-
-            var pastaInicializar = Environment.GetFolderPath(
-                Environment.SpecialFolder.Startup, Environment.SpecialFolderOption.DoNotVerify);
-            return string.IsNullOrEmpty(pastaInicializar)
-                || File.Exists(Path.Combine(pastaInicializar, "OpenVSPE.lnk"));
+            return Vigia.TarefaPodeAbrir(new ConfigManager().Carregar(), noLogon);
         }
         catch
         {
@@ -160,4 +177,3 @@ public partial class App : System.Windows.Application
         }
     }
 }
-

@@ -21,6 +21,7 @@ public class AppConfigTests : IDisposable
         var config = mgr.Carregar();
 
         Assert.True(config.ReabrirSozinho);
+        Assert.True(config.AbrirComWindows);
         Assert.Null(config.SenhaTecnico);
     }
 
@@ -29,10 +30,11 @@ public class AppConfigTests : IDisposable
     {
         var mgr = new ConfigManager(_pasta);
 
-        mgr.Salvar(new AppConfig { ReabrirSozinho = false, SenhaTecnico = "x" });
+        mgr.Salvar(new AppConfig { AbrirComWindows = false, ReabrirSozinho = false, SenhaTecnico = "x" });
         var config = mgr.Carregar();
 
         Assert.False(config.ReabrirSozinho);
+        Assert.False(config.AbrirComWindows);
         Assert.Equal("x", config.SenhaTecnico);
     }
 

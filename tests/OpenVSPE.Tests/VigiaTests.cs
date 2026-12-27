@@ -1,4 +1,5 @@
 using OpenVSPE.Core;
+using OpenVSPE.Core.Models;
 
 namespace OpenVSPE.Tests;
 
@@ -103,6 +104,30 @@ public class VigiaTests : IDisposable
         Assert.False(Vigia.EsperarVagaMotor(mutex, TimeSpan.FromMilliseconds(200)));
         soltar.Set();
         antigo.Join();
+    }
+
+    [Theory]
+    [InlineData(true, true, true, true)]
+    [InlineData(true, false, true, false)]
+    [InlineData(false, true, false, false)]
+    [InlineData(false, false, false, false)]
+    public void TarefaPodeAbrir_RespeitaAsOpcoes(bool abrir, bool reabrir, bool noLogon, bool noVigia)
+    {
+        var config = new AppConfig { AbrirComWindows = abrir, ReabrirSozinho = reabrir };
+
+        Assert.Equal(noLogon, Vigia.TarefaPodeAbrir(config, noLogon: true));
+        Assert.Equal(noVigia, Vigia.TarefaPodeAbrir(config, noLogon: false));
+    }
+
+    [Theory]
+    [InlineData(new int[0], false)]
+    [InlineData(new[] { 2 }, false)]    // o motor deste usuário
+    [InlineData(new[] { 0 }, false)]    // sessão dos serviços
+    [InlineData(new[] { 1 }, true)]     // outro usuário logado
+    [InlineData(new[] { 0, 2, 3 }, true)]
+    public void TemOutraSessao_SoContaOutroUsuario(int[] sessoes, bool esperado)
+    {
+        Assert.Equal(esperado, Vigia.TemOutraSessao(sessoes, sessaoAtual: 2));
     }
 
     private string CriarArquivo(string nome)
