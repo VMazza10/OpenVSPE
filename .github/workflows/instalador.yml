@@ -42,6 +42,13 @@ jobs:
           Compress-Archive -Path build/releases/DEPLOY/* -DestinationPath "pacotes/OpenVSPE_V$v.zip"
           "versao=$v" >> $env:GITHUB_OUTPUT
 
+      - name: Guardar o pacote para testar antes da Release
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenVSPE-teste
+          path: pacotes/*.zip
+          retention-days: 14
+
       - name: Instalar a 2.0.33 publicada (com a atualização automática)
         shell: powershell
         run: |
@@ -111,21 +118,6 @@ jobs:
             $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$p\$inicializar\OpenVSPE.lnk")
             $s.TargetPath = "$env:PASTA\ui\OpenVSPE_V2.0.33.exe"; $s.Save()
           }
-          # TEMPORARIO: a 2.0.34 publicada, sem o atalho no perfil, abre pelo vigia?
-          gh release download v2.0.34 --repo $env:GITHUB_REPOSITORY --pattern 'OpenVSPE_V2.0.34.zip' --dir v34
-          Expand-Archive v34/OpenVSPE_V2.0.34.zip -DestinationPath C:\v34
-          icacls C:\v34 /grant '*S-1-5-32-545:(OI)(CI)RX' /T /Q | Out-Null
-          [IO.File]::WriteAllText("$env:ProgramData\OpenVSPE\channels.json", '{"canais":[]}')
-          Remove-Item "C:\Users\caixa\$inicializar\OpenVSPE.lnk"
-          Get-Process -Name 'OpenVSPE*' -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Process C:\v34\ui\OpenVSPE_V2.0.34.exe -ArgumentList '--vigia-agendado' -Credential $cred -LoadUserProfile -WorkingDirectory C:\v34\ui
-          Start-Sleep 25
-          'DIAG 2.0.34 sem atalho:'
-          Get-Process -Name 'OpenVSPE*' -IncludeUserName -ErrorAction SilentlyContinue | Format-Table Name, Id, UserName -AutoSize | Out-String | Write-Host
-          'DIAG fim'
-          Get-Process -Name 'OpenVSPE*' -ErrorAction SilentlyContinue | Stop-Process -Force
-          $s = (New-Object -ComObject WScript.Shell).CreateShortcut("C:\Users\caixa\$inicializar\OpenVSPE.lnk")
-          $s.TargetPath = "$env:PASTA\ui\OpenVSPE_V2.0.33.exe"; $s.Save()
           [IO.File]::WriteAllText("$env:ProgramData\OpenVSPE\channels.json",
             '{"canais":[],"reabrirSozinho":false,"abrirComWindows":false,"alertarImpressora":false,"ipConhecido":"10.0.0.9"}')
 
