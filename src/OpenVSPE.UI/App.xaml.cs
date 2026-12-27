@@ -91,6 +91,10 @@ public partial class App : System.Windows.Application
         DispatcherUnhandledException += (_, _) => TirarIconeDaBandeja();
         AppDomain.CurrentDomain.UnhandledException += (_, _) => TirarIconeDaBandeja();
 
+        // Só aqui, e não no App.xaml: com StartupUri lá, a cópia que sai pelos "return" acima ainda montava
+        // a janela principal antes de fechar. Isso piscava um ícone na bandeja e podia abrir o motor.
+        StartupUri = new Uri("MainWindow.xaml", UriKind.Relative);
+
         base.OnStartup(e);
     }
 
